@@ -6,10 +6,14 @@ use App\Models\Application;
 use App\Models\AppVersion;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 
 class VersionService
 {
-    public function __construct(private ArchiveService $archive) {}
+    public function __construct(
+        private ArchiveService $archive,
+        private FolderValidator $validator,
+    ) {}
 
     public function listByApplication(Application $app): Collection
     {
@@ -18,7 +22,8 @@ class VersionService
 
     public function upload(Application $app, UploadedFile $file, array $data): AppVersion
     {
-        $timestamp = now()->format('Ymd_His');
+        // Tambah 4 karakter acak di belakang timestamp biar 2 upload di detik yg sama gak nabrak folder
+        $timestamp = now()->format('Ymd_His') . '_' . Str::lower(Str::random(4));
         $storedPath = $this->archive->store($file, $app, $timestamp);
         $extractedPath = $this->archive->extract($storedPath);
 
@@ -33,7 +38,13 @@ class VersionService
             'is_current' => false,
         ]);
 
-        $this->setCurrent($version);
+        // Jalanin validator otomatis abis ekstrak ZIP; cuma set jadi versi aktif klo lolos (validated)
+        $this->validator->validate($version);
+
+        if ($version->refresh()->status === 'validated') {
+            $this->setCurrent($version);
+        }
+
         return $version->refresh();
     }
 

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AppVersion extends Model
 {
@@ -27,5 +28,11 @@ class AppVersion extends Model
     public function application(): BelongsTo
     {
         return $this->belongsTo(Application::class);
+    }
+
+    // Relasi ke daftar hasil validasi versi ini
+    public function validationResults(): HasMany
+    {
+        return $this->hasMany(ValidationResult::class);
     }
 }
