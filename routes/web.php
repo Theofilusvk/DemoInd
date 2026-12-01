@@ -2,6 +2,5 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// Semua URL web (kecuali /api) diarahkan ke Vue SPA di app.blade.php
+Route::view('/{any?}', 'app')->where('any', '^(?!api).*$');

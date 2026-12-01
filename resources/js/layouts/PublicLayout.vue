@@ -58,15 +58,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
           >
             Stack
           </RouterLink>
-          <RouterLink
-            to="/login"
-            class="hover:text-[var(--ink-900)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
-          >
-            Masuk
-          </RouterLink>
         </nav>
 
-        <div class="hidden md:flex items-center shrink-0">
+                <div class="hidden md:flex items-center gap-2.5 shrink-0">
+          <UiButton to="/login" variant="outline" size="sm">
+            Masuk
+          </UiButton>
           <UiButton to="/register" variant="primary" size="sm">
             Daftar
           </UiButton>

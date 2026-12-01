@@ -41,6 +41,7 @@
   --radius: 4px;
 }
 
+/* Ga ke detect tapi di vite jalan nnti */
 @theme {
   --color-ink-900: #1C2417;
   --color-ink-700: #3A4733;
@@ -67,7 +68,7 @@
   --color-status-info: #1F5E8C;
   --color-status-info-bg: #E1EEF7;
 
-  --font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: Arial, Helvetica, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
   --radius-sm: 2px;
