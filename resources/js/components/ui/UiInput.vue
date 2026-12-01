@@ -94,10 +94,10 @@ const describedBy = computed(() => {
     <label
       v-if="label"
       :for="inputId"
-      class="text-sm font-medium text-[var(--ink-900)] flex items-center gap-1"
+      class="text-sm font-medium text-(--ink-900) flex items-center gap-1"
     >
       <span>{{ label }}</span>
-      <span v-if="required" class="text-[var(--status-error-text)]" aria-hidden="true">*</span>
+      <span v-if="required" class="text-(--status-error-text)" aria-hidden="true">*</span>
     </label>
 
     <div class="relative">
@@ -114,10 +114,10 @@ const describedBy = computed(() => {
         :aria-invalid="error ? 'true' : undefined"
         :aria-describedby="describedBy"
         :class="cn(
-          'w-full h-10 rounded-[4px] bg-[var(--card)] px-3 text-sm text-[var(--ink-900)] placeholder:text-[var(--ink-300)] border transition-colors duration-150 disabled:bg-[#f2f4ea] disabled:text-[var(--ink-500)] disabled:cursor-not-allowed',
+          'w-full h-10 rounded-md bg-(--card) px-3 text-sm text-(--ink-900) placeholder:text-(--ink-300) border transition-colors duration-150 disabled:bg-[#f2f4ea] disabled:text-(--ink-500) disabled:cursor-not-allowed',
           error
-            ? 'border-[var(--status-error-text)]'
-            : 'border-[var(--border)] hover:border-[var(--ink-500)] focus:border-[var(--ink-900)]',
+            ? 'border-(--status-error-text)'
+            : 'border-(--border) hover:border-(--ink-500) focus:border-(--ink-900)',
           mono ? 'font-mono text-[13px]' : 'font-sans',
           type === 'password' && passwordToggle ? 'pr-10' : '',
           props.class,
@@ -132,7 +132,7 @@ const describedBy = computed(() => {
         type="button"
         :aria-label="showPassword ? 'Sembunyikan nilai' : 'Lihat nilai'"
         :aria-pressed="showPassword ? 'true' : 'false'"
-        class="absolute right-1.5 top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center rounded-[4px] text-[var(--ink-500)] hover:text-[var(--ink-900)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+        class="absolute right-1.5 top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center rounded-md text-(--ink-500) hover:text-(--ink-900) hover:bg-(--bg) transition-colors cursor-pointer"
         @click="showPassword = !showPassword"
       >
         <EyeOff v-if="showPassword" class="h-4 w-4" aria-hidden="true" />
@@ -140,10 +140,10 @@ const describedBy = computed(() => {
       </button>
     </div>
 
-    <p v-if="error" :id="errorId" role="alert" class="text-xs text-[var(--status-error-text)] font-medium">
+    <p v-if="error" :id="errorId" role="alert" class="text-xs text-(--status-error-text) font-medium">
       {{ error }}
     </p>
-    <p v-else-if="hint" :id="helpId" class="text-xs text-[var(--ink-500)]">
+    <p v-else-if="hint" :id="helpId" class="text-xs text-(--ink-500)">
       {{ hint }}
     </p>
   </div>

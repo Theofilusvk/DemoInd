@@ -78,19 +78,19 @@ function stepStatus(index) {
 
 <template>
   <UiCard v-if="!deploying" padding="lg" class="space-y-5">
-    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-[var(--border)] pb-4">
+    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-(--border) pb-4">
       <div class="space-y-1">
-        <h2 class="text-base font-semibold text-[var(--ink-900)]">
+        <h2 class="text-base font-semibold text-(--ink-900)">
           Langkah 5: Environment dan deploy
         </h2>
-        <p class="text-sm text-[var(--ink-500)]">
-          Isi nilai variabel yang ditemukan pada berkas <code class="font-mono text-xs text-[var(--ink-900)]">.env.example</code> untuk aplikasi <code class="font-mono text-xs text-[var(--ink-900)]">{{ targetDomain }}</code>.
+        <p class="text-sm text-(--ink-500)">
+          Isi nilai variabel yang ditemukan pada berkas <code class="font-mono text-xs text-(--ink-900)">.env.example</code> untuk aplikasi <code class="font-mono text-xs text-(--ink-900)">{{ targetDomain }}</code>.
         </p>
       </div>
 
       <button
         type="button"
-        class="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--ink-700)] hover:text-[var(--ink-900)] hover:border-[var(--ink-500)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+        class="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-500) whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         @click="fillDemoDbValues"
       >
         <Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
@@ -99,20 +99,20 @@ function stepStatus(index) {
     </div>
 
     <!-- Catatan keamanan enkripsi -->
-    <div class="rounded-[4px] border border-[var(--status-info-text)]/30 bg-[var(--status-info-bg)]/60 px-4 py-3 flex items-start gap-2.5 text-xs text-[var(--ink-900)]">
-      <Lock class="h-4 w-4 text-[var(--status-info-text)] shrink-0 mt-0.5" aria-hidden="true" />
+    <div class="rounded-md border border-(--status-info-text)/30 bg-(--status-info-bg)/60 px-4 py-3 flex items-start gap-2.5 text-xs text-(--ink-900)">
+      <Lock class="h-4 w-4 text-(--status-info-text) shrink-0 mt-0.5" aria-hidden="true" />
       <p class="leading-relaxed">
         <strong class="font-semibold">Keamanan variabel environment:</strong>
         nilai tersimpan terenkripsi dan tidak ditampilkan lagi setelah Anda menekan tombol <em>Simpan dan deploy</em>. Gunakan ikon mata pada masing-masing kolom jika ingin memeriksa ketikan Anda.
       </p>
     </div>
 
-    <form id="submission-env-form" class="divide-y divide-[var(--border)] border border-[var(--border)] rounded-[4px]" novalidate @submit.prevent="handleSubmit">
-      <div v-if="envKeys.length === 0" class="p-6 text-center bg-[var(--card)] space-y-1">
-        <p class="text-sm font-semibold text-[var(--ink-900)]">
+    <form id="submission-env-form" class="divide-y divide-(--border) border border-(--border) rounded-md" novalidate @submit.prevent="handleSubmit">
+      <div v-if="envKeys.length === 0" class="p-6 text-center bg-(--card) space-y-1">
+        <p class="text-sm font-semibold text-(--ink-900)">
           Tidak ada variabel pada <code class="font-mono text-xs">.env.example</code>
         </p>
-        <p class="text-xs text-[var(--ink-500)]">
+        <p class="text-xs text-(--ink-500)">
           Anda dapat langsung melanjutkan proses deployment menggunakan konfigurasi bawaan server.
         </p>
       </div>
@@ -120,18 +120,18 @@ function stepStatus(index) {
       <div
         v-for="item in envKeys"
         :key="item.key"
-        class="p-4 grid grid-cols-1 md:grid-cols-[240px_1fr] gap-3 md:gap-6 items-start bg-[var(--card)]"
+        class="p-4 grid grid-cols-1 md:grid-cols-[240px_1fr] gap-3 md:gap-6 items-start bg-(--card)"
       >
         <div class="space-y-1 pt-0.5">
           <div class="flex items-center gap-2 flex-wrap">
-            <label :for="`env-${item.key}`" class="font-mono text-xs font-semibold text-[var(--ink-900)]">
+            <label :for="`env-${item.key}`" class="font-mono text-xs font-semibold text-(--ink-900)">
               {{ item.key }}
             </label>
             <UiBadge :variant="item.required ? 'success' : 'neutral'">
               {{ item.required ? 'Wajib' : 'Opsional' }}
             </UiBadge>
           </div>
-          <p class="text-xs text-[var(--ink-500)] leading-relaxed">
+          <p class="text-xs text-(--ink-500) leading-relaxed">
             {{ item.hint }}
           </p>
         </div>
@@ -152,7 +152,7 @@ function stepStatus(index) {
       </div>
     </form>
 
-    <div class="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
+    <div class="flex items-center justify-between gap-3 border-t border-(--border) pt-4">
       <UiButton variant="subtle" size="md" @click="emit('prev')">
         <ArrowLeft class="h-4 w-4" aria-hidden="true" />
         <span>Kembali</span>
@@ -167,16 +167,16 @@ function stepStatus(index) {
 
   <!-- Panel progres langkah deployment -->
   <UiCard v-else padding="lg" class="space-y-5">
-    <div class="space-y-1 border-b border-[var(--border)] pb-4">
-      <h2 class="text-base font-semibold text-[var(--ink-900)]">
+    <div class="space-y-1 border-b border-(--border) pb-4">
+      <h2 class="text-base font-semibold text-(--ink-900)">
         Menjalankan deployment {{ targetDomain }}
       </h2>
-      <p class="text-sm text-[var(--ink-500)]">
+      <p class="text-sm text-(--ink-500)">
         Mohon tunggu sebentar. Setelah cek kesehatan selesai, Anda akan diarahkan otomatis ke tab Deployment.
       </p>
     </div>
 
-    <ol aria-label="Progres tahapan deployment" class="divide-y divide-[var(--border)] border border-[var(--border)] rounded-[4px] bg-[var(--card)]">
+    <ol aria-label="Progres tahapan deployment" class="divide-y divide-(--border) border border-(--border) rounded-md bg-(--card)">
       <li
         v-for="(stage, idx) in DEPLOY_PIPELINE_STEPS"
         :key="stage.key"
@@ -189,17 +189,17 @@ function stepStatus(index) {
           <span class="mt-0.5 shrink-0">
             <CheckCircle2
               v-if="stepStatus(idx) === 'done'"
-              class="h-4 w-4 text-[var(--status-success-text)]"
+              class="h-4 w-4 text-(--status-success-text)"
               aria-hidden="true"
             />
             <Loader2
               v-else-if="stepStatus(idx) === 'running'"
-              class="h-4 w-4 text-[var(--ink-900)] animate-spin"
+              class="h-4 w-4 text-(--ink-900) animate-spin"
               aria-hidden="true"
             />
             <Clock
               v-else
-              class="h-4 w-4 text-[var(--ink-300)]"
+              class="h-4 w-4 text-(--ink-300)"
               aria-hidden="true"
             />
           </span>
@@ -209,13 +209,13 @@ function stepStatus(index) {
               :class="[
                 'text-sm',
                 stepStatus(idx) === 'pending'
-                  ? 'text-[var(--ink-500)]'
-                  : 'font-semibold text-[var(--ink-900)]',
+                  ? 'text-(--ink-500)'
+                  : 'font-semibold text-(--ink-900)',
               ]"
             >
               {{ idx + 1 }}. {{ stage.label }}
             </p>
-            <p class="text-xs text-[var(--ink-500)] mt-0.5">
+            <p class="text-xs text-(--ink-500) mt-0.5">
               {{ stage.detail }}
             </p>
           </div>

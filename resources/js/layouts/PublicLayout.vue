@@ -16,45 +16,45 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
 </script>
 
 <template>
-  <div class="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--ink-900)]">
+  <div class="min-h-screen flex flex-col bg-(--bg) text-(--ink-900)">
     <a
       href="#main-content"
-      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-[4px] focus:bg-[var(--ink-900)] focus:px-3.5 focus:py-2 focus:text-xs focus:font-medium focus:text-white"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-(--ink-900) focus:px-3.5 focus:py-2 focus:text-xs focus:font-medium focus:text-white"
     >
       Lewati ke konten utama
     </a>
 
-    <header class="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]">
+    <header class="sticky top-0 z-30 border-b border-(--border) bg-(--bg)">
       <div class="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
         <RouterLink
           to="/"
-          class="text-lg font-semibold tracking-tight text-[var(--ink-900)] whitespace-nowrap shrink-0 flex items-center gap-2"
+          class="text-lg font-semibold tracking-tight text-(--ink-900) whitespace-nowrap shrink-0 flex items-center gap-2"
         >
           <span
             aria-hidden="true"
-            class="h-4 w-4 rounded-[2px] bg-[var(--ink-900)] inline-flex items-center justify-center"
+            class="h-4 w-4 rounded-sm bg-(--ink-900) inline-flex items-center justify-center"
           >
-            <span class="h-1.5 w-1.5 bg-[var(--yellow-300)]" />
+            <span class="h-1.5 w-1.5 bg-(--yellow-300)" />
           </span>
           <span>DemoInd</span>
         </RouterLink>
 
-        <nav aria-label="Navigasi utama" class="hidden md:flex items-center gap-6 text-sm font-medium text-[var(--ink-700)]">
+        <nav aria-label="Navigasi utama" class="hidden md:flex items-center gap-6 text-sm font-medium text-(--ink-700)">
           <RouterLink
             to="/#cara-kerja"
-            class="hover:text-[var(--ink-900)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
+            class="hover:text-(--ink-900) hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
           >
             Cara Kerja
           </RouterLink>
           <RouterLink
             to="/#fitur"
-            class="hover:text-[var(--ink-900)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
+            class="hover:text-(--ink-900) hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
           >
             Fitur
           </RouterLink>
           <RouterLink
             to="/#stack"
-            class="hover:text-[var(--ink-900)] hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
+            class="hover:text-(--ink-900) hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
           >
             Stack
           </RouterLink>
@@ -71,7 +71,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
 
         <button
           type="button"
-          class="md:hidden h-10 w-10 inline-flex items-center justify-center rounded-[4px] border border-[var(--border)] bg-[var(--card)] text-[var(--ink-900)] cursor-pointer"
+          class="md:hidden h-10 w-10 inline-flex items-center justify-center rounded-md border border-(--border) bg-(--card) text-(--ink-900) cursor-pointer"
           :aria-expanded="mobileMenuOpen ? 'true' : 'false'"
           aria-label="Buka menu navigasi"
           @click="mobileMenuOpen = !mobileMenuOpen"
@@ -84,37 +84,37 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
       <nav
         v-if="mobileMenuOpen"
         aria-label="Navigasi mobile"
-        class="md:hidden border-t border-[var(--border)] bg-[var(--card)] px-4 py-4 flex flex-col gap-3"
+        class="md:hidden border-t border-(--border) bg-(--card) px-4 py-4 flex flex-col gap-3"
       >
         <RouterLink
           to="/#cara-kerja"
-          class="py-1.5 text-sm font-medium text-[var(--ink-700)] hover:text-[var(--ink-900)]"
+          class="py-1.5 text-sm font-medium text-(--ink-700) hover:text-(--ink-900)"
           @click="mobileMenuOpen = false"
         >
           Cara Kerja
         </RouterLink>
         <RouterLink
           to="/#fitur"
-          class="py-1.5 text-sm font-medium text-[var(--ink-700)] hover:text-[var(--ink-900)]"
+          class="py-1.5 text-sm font-medium text-(--ink-700) hover:text-(--ink-900)"
           @click="mobileMenuOpen = false"
         >
           Fitur
         </RouterLink>
         <RouterLink
           to="/#stack"
-          class="py-1.5 text-sm font-medium text-[var(--ink-700)] hover:text-[var(--ink-900)]"
+          class="py-1.5 text-sm font-medium text-(--ink-700) hover:text-(--ink-900)"
           @click="mobileMenuOpen = false"
         >
           Stack
         </RouterLink>
         <RouterLink
           to="/login"
-          class="py-1.5 text-sm font-medium text-[var(--ink-700)] hover:text-[var(--ink-900)]"
+          class="py-1.5 text-sm font-medium text-(--ink-700) hover:text-(--ink-900)"
           @click="mobileMenuOpen = false"
         >
           Masuk
         </RouterLink>
-        <div class="pt-2 border-t border-[var(--border)]">
+        <div class="pt-2 border-t border-(--border)">
           <UiButton to="/register" variant="primary" size="sm" class="w-full" @click="mobileMenuOpen = false">
             Daftar
           </UiButton>
@@ -126,19 +126,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
       <slot />
     </main>
 
-    <footer class="border-t border-[var(--border)] bg-[var(--card)]">
-      <div class="mx-auto max-w-6xl px-4 sm:px-6 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-[var(--ink-500)]">
+    <footer class="border-t border-(--border) bg-(--card)">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-(--ink-500)">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span class="font-semibold text-[var(--ink-900)]">DemoInd</span>
+          <span class="font-semibold text-(--ink-900)">DemoInd</span>
           <span aria-hidden="true">·</span>
           <span>Platform bantu deployment untuk developer pemula</span>
         </div>
         <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <RouterLink to="/#cara-kerja" class="hover:text-[var(--ink-900)]">Cara Kerja</RouterLink>
-          <RouterLink to="/#fitur" class="hover:text-[var(--ink-900)]">Fitur</RouterLink>
-          <RouterLink to="/#stack" class="hover:text-[var(--ink-900)]">Stack</RouterLink>
-          <RouterLink to="/login" class="hover:text-[var(--ink-900)]">Masuk</RouterLink>
-          <RouterLink to="/register" class="hover:text-[var(--ink-900)]">Daftar</RouterLink>
+          <RouterLink to="/#cara-kerja" class="hover:text-(--ink-900)">Cara Kerja</RouterLink>
+          <RouterLink to="/#fitur" class="hover:text-(--ink-900)">Fitur</RouterLink>
+          <RouterLink to="/#stack" class="hover:text-(--ink-900)">Stack</RouterLink>
+          <RouterLink to="/login" class="hover:text-(--ink-900)">Masuk</RouterLink>
+          <RouterLink to="/register" class="hover:text-(--ink-900)">Daftar</RouterLink>
         </div>
       </div>
     </footer>

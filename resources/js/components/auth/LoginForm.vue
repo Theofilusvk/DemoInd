@@ -123,10 +123,10 @@ async function handleResendVerification() {
 <template>
   <form class="space-y-6" novalidate @submit.prevent="handleSubmit">
     <div class="space-y-1.5">
-      <h1 class="text-2xl font-semibold text-[var(--ink-900)]">
+      <h1 class="text-2xl font-semibold text-(--ink-900)">
         Masuk ke akun Anda
       </h1>
-      <p class="text-sm text-[var(--ink-700)]">
+      <p class="text-sm text-(--ink-700)">
         Lanjutkan pengelolaan deployment dan riwayat rilis aplikasi Laravel Anda.
       </p>
     </div>
@@ -135,15 +135,15 @@ async function handleResendVerification() {
     <div
       v-if="unverifiedEmail"
       role="alert"
-      class="rounded-[4px] border border-[var(--status-warning-text)]/35 bg-[var(--status-warning-bg)] p-4 space-y-3"
+      class="rounded-md border border-(--status-warning-text)/35 bg-(--status-warning-bg) p-4 space-y-3"
     >
       <div class="flex items-start gap-2.5">
-        <AlertTriangle class="h-4 w-4 text-[var(--status-warning-text)] shrink-0 mt-0.5" aria-hidden="true" />
+        <AlertTriangle class="h-4 w-4 text-(--status-warning-text) shrink-0 mt-0.5" aria-hidden="true" />
         <div class="space-y-1 text-sm">
-          <p class="font-semibold text-[var(--status-warning-text)]">
+          <p class="font-semibold text-(--status-warning-text)">
             Email belum diverifikasi
           </p>
-          <p class="text-xs text-[var(--ink-900)] leading-relaxed">
+          <p class="text-xs text-(--ink-900) leading-relaxed">
             Akun <code class="font-mono font-medium">{{ unverifiedEmail }}</code> belum aktif.
             Cek kotak masuk Anda lalu klik tautan verifikasi sebelum masuk.
           </p>
@@ -162,7 +162,7 @@ async function handleResendVerification() {
         </UiButton>
         <RouterLink
           to="/verify-email"
-          class="text-xs font-medium text-[var(--ink-900)] underline underline-offset-4 hover:text-[var(--ink-700)]"
+          class="text-xs font-medium text-(--ink-900) underline underline-offset-4 hover:text-(--ink-700)"
         >
           Buka halaman verifikasi
         </RouterLink>
@@ -170,7 +170,7 @@ async function handleResendVerification() {
 
       <p
         v-if="resendSuccessMessage"
-        class="pl-6 text-xs font-medium text-[var(--status-success-text)]"
+        class="pl-6 text-xs font-medium text-(--status-success-text)"
       >
         {{ resendSuccessMessage }}
       </p>
@@ -180,10 +180,10 @@ async function handleResendVerification() {
     <div
       v-else-if="serverError"
       role="alert"
-      class="rounded-[4px] border border-[var(--status-error-text)]/35 bg-[var(--status-error-bg)] p-3.5 flex items-start gap-2.5 text-sm"
+      class="rounded-md border border-(--status-error-text)/35 bg-(--status-error-bg) p-3.5 flex items-start gap-2.5 text-sm"
     >
-      <XCircle class="h-4 w-4 text-[var(--status-error-text)] shrink-0 mt-0.5" aria-hidden="true" />
-      <p class="text-xs font-medium text-[var(--status-error-text)] leading-relaxed">
+      <XCircle class="h-4 w-4 text-(--status-error-text) shrink-0 mt-0.5" aria-hidden="true" />
+      <p class="text-xs font-medium text-(--status-error-text) leading-relaxed">
         {{ serverError }}
       </p>
     </div>
@@ -227,11 +227,11 @@ async function handleResendVerification() {
       Masuk
     </UiButton>
 
-    <p class="text-sm text-[var(--ink-700)]">
+    <p class="text-sm text-(--ink-700)">
       Belum punya akun?
       <RouterLink
         to="/register"
-        class="font-semibold text-[var(--ink-900)] underline underline-offset-4 hover:text-[var(--ink-700)]"
+        class="font-semibold text-(--ink-900) underline underline-offset-4 hover:text-(--ink-700)"
       >
         Daftar sekarang
       </RouterLink>

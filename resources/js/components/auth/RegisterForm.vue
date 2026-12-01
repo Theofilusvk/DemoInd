@@ -84,6 +84,7 @@ async function handleSubmit() {
       name: form.name,
       email: form.email,
       password: form.password,
+      password_confirmation: form.passwordConfirmation,
     });
 
     if (!result.ok) {
@@ -97,7 +98,7 @@ async function handleSubmit() {
       variant: 'success',
     });
 
-    router.push('/verify-email');
+    router.push({ path: '/login', query: { email: form.email } });
   } finally {
     submitting.value = false;
   }
@@ -107,10 +108,10 @@ async function handleSubmit() {
 <template>
   <form class="space-y-6" novalidate @submit.prevent="handleSubmit">
     <div class="space-y-1.5">
-      <h1 class="text-2xl font-semibold text-[var(--ink-900)]">
+      <h1 class="text-2xl font-semibold text-(--ink-900)">
         Buat akun DemoInd
       </h1>
-      <p class="text-sm text-[var(--ink-700)]">
+      <p class="text-sm text-(--ink-700)">
         Mulai siapkan folder proyek Laravel dan jalankan deployment pertama Anda secara terpandu.
       </p>
     </div>
@@ -118,10 +119,10 @@ async function handleSubmit() {
     <div
       v-if="serverError"
       role="alert"
-      class="rounded-[4px] border border-[var(--status-error-text)]/35 bg-[var(--status-error-bg)] p-3.5 flex items-start gap-2.5 text-sm"
+      class="rounded-md border border-(--status-error-text)/35 bg-(--status-error-bg) p-3.5 flex items-start gap-2.5 text-sm"
     >
-      <XCircle class="h-4 w-4 text-[var(--status-error-text)] shrink-0 mt-0.5" aria-hidden="true" />
-      <p class="text-xs font-medium text-[var(--status-error-text)] leading-relaxed">
+      <XCircle class="h-4 w-4 text-(--status-error-text) shrink-0 mt-0.5" aria-hidden="true" />
+      <p class="text-xs font-medium text-(--status-error-text) leading-relaxed">
         {{ serverError }}
       </p>
     </div>
@@ -194,11 +195,11 @@ async function handleSubmit() {
       Daftar
     </UiButton>
 
-    <p class="text-sm text-[var(--ink-700)]">
+    <p class="text-sm text-(--ink-700)">
       Sudah punya akun?
       <RouterLink
         to="/login"
-        class="font-semibold text-[var(--ink-900)] underline underline-offset-4 hover:text-[var(--ink-700)]"
+        class="font-semibold text-(--ink-900) underline underline-offset-4 hover:text-(--ink-700)"
       >
         Masuk di sini
       </RouterLink>

@@ -139,10 +139,10 @@ async function handleDeploy() {
   <section aria-label="Tab Submission" class="space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
       <div class="space-y-1">
-        <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--ink-900)]">
+        <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-(--ink-900)">
           Submission Aplikasi Baru
         </h1>
-        <p class="text-sm text-[var(--ink-500)]">
+        <p class="text-sm text-(--ink-500)">
           Ikuti 5 langkah terpandu dari penyiapan struktur folder hingga aplikasi Laravel Anda tayang.
         </p>
       </div>
@@ -150,7 +150,7 @@ async function handleDeploy() {
       <button
         v-if="hasDraftData && !wizardStore.deploying"
         type="button"
-        class="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--ink-700)] hover:text-[var(--ink-900)] hover:border-[var(--ink-500)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+        class="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-500) whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         @click="handleResetDraft"
       >
         <RotateCcw class="h-3.5 w-3.5" aria-hidden="true" />
@@ -161,9 +161,9 @@ async function handleDeploy() {
     <div
       v-if="referenceError"
       role="alert"
-      class="rounded-[4px] border border-[var(--status-error-text)]/35 bg-[var(--status-error-bg)] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      class="rounded-md border border-(--status-error-text)/35 bg-(--status-error-bg) px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
     >
-      <div class="flex items-start gap-2.5 text-sm text-[var(--status-error-text)]">
+      <div class="flex items-start gap-2.5 text-sm text-(--status-error-text)">
         <AlertCircle class="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
         <span>{{ referenceError }}</span>
       </div>

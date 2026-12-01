@@ -102,29 +102,29 @@ async function handleSubmit() {
     @close="emit('close')"
   >
     <form v-if="deployment" id="upload-version-form" class="space-y-5" @submit.prevent="handleSubmit">
-      <div class="rounded-[4px] border border-[var(--border)] bg-[#f7f9ef] p-3.5 flex items-center justify-between gap-3">
+      <div class="rounded-md border border-(--border) bg-[#f7f9ef] p-3.5 flex items-center justify-between gap-3">
         <div>
-          <p class="text-xs text-[var(--ink-500)]">Target kenaikan versi</p>
-          <p class="mt-0.5 font-mono text-sm font-semibold text-[var(--ink-900)] inline-flex items-center gap-2 tabular-nums">
+          <p class="text-xs text-(--ink-500)">Target kenaikan versi</p>
+          <p class="mt-0.5 font-mono text-sm font-semibold text-(--ink-900) inline-flex items-center gap-2 tabular-nums">
             <span>{{ deployment.active_version }}</span>
-            <ArrowRight class="h-3.5 w-3.5 text-[var(--ink-500)]" aria-hidden="true" />
+            <ArrowRight class="h-3.5 w-3.5 text-(--ink-500)" aria-hidden="true" />
             <span>{{ nextVersion }}</span>
           </p>
         </div>
-        <span class="font-mono text-xs text-[var(--ink-500)]">
+        <span class="font-mono text-xs text-(--ink-500)">
           {{ deployment.stack }}
         </span>
       </div>
 
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <p class="text-sm font-medium text-[var(--ink-900)]">
+          <p class="text-sm font-medium text-(--ink-900)">
             Arsip proyek (<span class="font-mono text-xs">.zip</span>)
           </p>
           <button
             v-if="!selectedFile"
             type="button"
-            class="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-700)] underline decoration-[var(--ink-300)] underline-offset-2 hover:text-[var(--ink-900)] cursor-pointer"
+            class="inline-flex items-center gap-1 text-xs font-medium text-(--ink-700) underline decoration-(--ink-300) underline-offset-2 hover:text-(--ink-900) cursor-pointer"
             @click="handleUseSampleArchive"
           >
             <FileArchive class="h-3.5 w-3.5" aria-hidden="true" />

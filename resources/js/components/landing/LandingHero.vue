@@ -69,7 +69,7 @@ function selectEntry(entry) {
 </script>
 
 <template>
-  <section class="relative border-b border-[var(--border)] bg-[var(--card)]">
+  <section class="relative border-b border-(--border) bg-(--card)">
     <!-- Pita gradient kuning ke hijau (diizinkan khusus untuk pita hero landing) -->
     <div class="demoind-hero-ribbon h-1.5 w-full" aria-hidden="true" />
 
@@ -78,17 +78,17 @@ function selectEntry(entry) {
         <!-- Kolom kiri: rata kiri, satu anchor judul utama -->
         <div class="lg:col-span-7 flex flex-col justify-between gap-8">
           <div class="space-y-5">
-            <p class="font-mono text-xs text-[var(--ink-500)]">
+            <p class="font-mono text-xs text-(--ink-500)">
               Panduan deployment terstruktur untuk developer pemula
             </p>
 
-            <h1 class="text-[clamp(2.15rem,4vw,3.25rem)] leading-[1.12] font-semibold text-[var(--ink-900)]">
+            <h1 class="text-[clamp(2.15rem,4vw,3.25rem)] leading-[1.12] font-semibold text-(--ink-900)">
               Dari folder proyek sampai online, dipandu langkah demi langkah
             </h1>
 
-            <p class="text-base text-[var(--ink-700)] max-w-xl leading-relaxed">
+            <p class="text-base text-(--ink-700) max-w-xl leading-relaxed">
               DemoInd membantu Anda menyusun folder proyek Laravel, memeriksa isi arsip
-              <code class="font-mono text-[14px] text-[var(--ink-900)]">.zip</code> secara otomatis,
+              <code class="font-mono text-[14px] text-(--ink-900)">.zip</code> secara otomatis,
               dan menjalankan deployment dengan pesan perbaikan yang jelas sebelum aplikasi tayang.
             </p>
 
@@ -103,10 +103,10 @@ function selectEntry(entry) {
             </div>
           </div>
 
-          <div class="border-t border-[var(--border)] pt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--ink-500)]">
-            <span>Stack aktif: <strong class="font-medium text-[var(--ink-900)]">Laravel</strong></span>
+          <div class="border-t border-(--border) pt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-(--ink-500)">
+            <span>Stack aktif: <strong class="font-medium text-(--ink-900)">Laravel</strong></span>
             <span aria-hidden="true">·</span>
-            <span>Format unggah: <strong class="font-mono font-medium text-[var(--ink-900)]">.zip (maks. 50 MB)</strong></span>
+            <span>Format unggah: <strong class="font-mono font-medium text-(--ink-900)">.zip (maks. 50 MB)</strong></span>
             <span aria-hidden="true">·</span>
             <span>Validasi struktur otomatis sebelum build</span>
           </div>
@@ -115,12 +115,12 @@ function selectEntry(entry) {
         <!-- Kolom kanan: potongan tree folder Laravel bergaya terminal -->
         <div class="lg:col-span-5 flex flex-col">
           <div
-            class="flex-1 flex flex-col rounded-[4px] border border-[var(--terminal-border)] bg-[var(--terminal-bg)] text-[var(--terminal-text)] overflow-hidden"
+            class="flex-1 flex flex-col rounded-md border border-(--terminal-border) bg-(--terminal-bg) text-(--terminal-text) overflow-hidden"
             aria-label="Pratinjau struktur folder proyek Laravel"
           >
-            <div class="flex items-center justify-between gap-3 border-b border-[var(--terminal-border)] bg-[#11170e] px-4 py-2.5 font-mono text-xs">
+            <div class="flex items-center justify-between gap-3 border-b border-(--terminal-border) bg-[#11170e] px-4 py-2.5 font-mono text-xs">
               <span class="text-[#dfe8d6] truncate">kasir-warung/</span>
-              <span class="text-[var(--terminal-muted)] shrink-0">struktur wajib laravel</span>
+              <span class="text-(--terminal-muted) shrink-0">struktur wajib laravel</span>
             </div>
 
             <div class="flex-1 p-3 font-mono text-[13px] leading-6">
@@ -132,10 +132,10 @@ function selectEntry(entry) {
                   <button
                     type="button"
                     :aria-pressed="selectedEntry.path === entry.path ? 'true' : 'false'"
-                    class="w-full text-left px-2 py-1 rounded-[2px] flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                    class="w-full text-left px-2 py-1 rounded-sm flex items-center justify-between gap-2 transition-colors cursor-pointer"
                     :class="selectedEntry.path === entry.path
                       ? 'bg-[#25321e] text-white'
-                      : 'text-[var(--terminal-text)] hover:bg-[#1e2718]'"
+                      : 'text-(--terminal-text) hover:bg-[#1e2718]'"
                     @click="selectEntry(entry)"
                   >
                     <span class="flex items-center gap-2 min-w-0">
@@ -144,12 +144,12 @@ function selectEntry(entry) {
                       </span>
                       <Folder
                         v-if="entry.type === 'dir'"
-                        class="h-3.5 w-3.5 text-[var(--yellow-300)] shrink-0"
+                        class="h-3.5 w-3.5 text-(--yellow-300) shrink-0"
                         aria-hidden="true"
                       />
                       <FileText
                         v-else
-                        class="h-3.5 w-3.5 text-[var(--green-300)] shrink-0"
+                        class="h-3.5 w-3.5 text-(--green-300) shrink-0"
                         aria-hidden="true"
                       />
                       <span class="truncate">{{ entry.path }}</span>
@@ -160,14 +160,14 @@ function selectEntry(entry) {
               </ul>
             </div>
 
-            <div class="border-t border-[var(--terminal-border)] bg-[#11170e] px-4 py-3 space-y-1.5">
-              <p class="font-mono text-xs text-[var(--yellow-300)]">
+            <div class="border-t border-(--terminal-border) bg-[#11170e] px-4 py-3 space-y-1.5">
+              <p class="font-mono text-xs text-(--yellow-300)">
                 {{ selectedEntry.path }}
               </p>
               <p class="text-xs text-[#d6e0cc] leading-relaxed">
                 {{ selectedEntry.note }}
               </p>
-              <div class="pt-1.5 border-t border-[#222c1c] flex items-center gap-1.5 font-mono text-[11px] text-[var(--green-300)]">
+              <div class="pt-1.5 border-t border-[#222c1c] flex items-center gap-1.5 font-mono text-[11px] text-(--green-300)">
                 <Check class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>.env dikecualikan · siap divalidasi</span>
               </div>

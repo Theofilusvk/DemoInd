@@ -93,38 +93,38 @@ function handleReupload() {
 
 <template>
   <UiCard padding="lg" class="space-y-5">
-    <div class="space-y-1 border-b border-[var(--border)] pb-4">
-      <h2 class="text-base font-semibold text-[var(--ink-900)]">
+    <div class="space-y-1 border-b border-(--border) pb-4">
+      <h2 class="text-base font-semibold text-(--ink-900)">
         Langkah 4: Upload dan validasi arsip .zip
       </h2>
-      <p class="text-sm text-[var(--ink-500)]">
+      <p class="text-sm text-(--ink-500)">
         Unggah arsip proyek Laravel Anda. DemoInd akan memeriksa seluruh file wajib, folder inti, dan berkas sensitif sebelum proses deploy.
       </p>
     </div>
 
     <div class="space-y-3">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <p class="text-xs font-medium text-[var(--ink-700)]">
-          Unggah file <code class="font-mono text-[var(--ink-900)]">.zip</code> lokal Anda atau jalankan simulasi arsip:
+        <p class="text-xs font-medium text-(--ink-700)">
+          Unggah file <code class="font-mono text-(--ink-900)">.zip</code> lokal Anda atau jalankan simulasi arsip:
         </p>
         <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
             :disabled="uploading"
-            class="h-7 px-2.5 inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--ink-900)] hover:border-[var(--ink-900)] transition-colors cursor-pointer disabled:opacity-50"
+            class="h-7 px-2.5 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-900) hover:border-(--ink-900) transition-colors cursor-pointer disabled:opacity-50"
             @click="handleUseSample('pass')"
           >
-            <FileArchive class="h-3.5 w-3.5 text-[var(--status-success-text)]" aria-hidden="true" />
+            <FileArchive class="h-3.5 w-3.5 text-(--status-success-text)" aria-hidden="true" />
             <span>Simulasi arsip valid</span>
           </button>
 
           <button
             type="button"
             :disabled="uploading"
-            class="h-7 px-2.5 inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--ink-900)] hover:border-[var(--ink-900)] transition-colors cursor-pointer disabled:opacity-50"
+            class="h-7 px-2.5 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-900) hover:border-(--ink-900) transition-colors cursor-pointer disabled:opacity-50"
             @click="handleUseSample('fail')"
           >
-            <FileArchive class="h-3.5 w-3.5 text-[var(--status-error-text)]" aria-hidden="true" />
+            <FileArchive class="h-3.5 w-3.5 text-(--status-error-text)" aria-hidden="true" />
             <span>Simulasi arsip gagal (.env)</span>
           </button>
         </div>
@@ -145,36 +145,36 @@ function handleReupload() {
     <section
       v-if="validationResult && !uploading"
       aria-label="Hasil validasi arsip"
-      class="rounded-[4px] border border-[var(--border)] overflow-hidden"
+      class="rounded-md border border-(--border) overflow-hidden"
     >
       <div
         :class="[
-          'px-4 py-3 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2',
-          validationResult.passed ? 'bg-[var(--status-success-bg)]/55' : 'bg-[var(--status-error-bg)]/65',
+          'px-4 py-3 border-b border-(--border) flex flex-col sm:flex-row sm:items-center justify-between gap-2',
+          validationResult.passed ? 'bg-(--status-success-bg)/55' : 'bg-(--status-error-bg)/65',
         ]"
       >
         <div class="flex items-center gap-2.5">
           <CheckCircle2
             v-if="validationResult.passed"
-            class="h-4 w-4 text-[var(--status-success-text)] shrink-0"
+            class="h-4 w-4 text-(--status-success-text) shrink-0"
             aria-hidden="true"
           />
           <XCircle
             v-else
-            class="h-4 w-4 text-[var(--status-error-text)] shrink-0"
+            class="h-4 w-4 text-(--status-error-text) shrink-0"
             aria-hidden="true"
           />
-          <p class="text-sm font-semibold text-[var(--ink-900)]">
+          <p class="text-sm font-semibold text-(--ink-900)">
             {{ validationResult.passed ? 'Validasi struktur lulus' : 'Validasi menemukan masalah yang wajib diperbaiki' }}
           </p>
         </div>
 
-        <span class="font-mono text-xs font-semibold text-[var(--ink-900)] tabular-nums">
+        <span class="font-mono text-xs font-semibold text-(--ink-900) tabular-nums">
           {{ summaryText }}
         </span>
       </div>
 
-      <ul class="divide-y divide-[var(--border)] bg-[var(--card)]">
+      <ul class="divide-y divide-(--border) bg-(--card)">
         <li
           v-for="(item, index) in validationResult.items"
           :key="`${item.rule_type}-${index}`"
@@ -184,25 +184,25 @@ function handleReupload() {
             <div class="flex items-start gap-2.5 min-w-0">
               <CheckCircle2
                 v-if="item.status === 'passed'"
-                class="h-4 w-4 text-[var(--status-success-text)] shrink-0 mt-0.5"
+                class="h-4 w-4 text-(--status-success-text) shrink-0 mt-0.5"
                 aria-hidden="true"
               />
               <XCircle
                 v-else-if="item.status === 'error'"
-                class="h-4 w-4 text-[var(--status-error-text)] shrink-0 mt-0.5"
+                class="h-4 w-4 text-(--status-error-text) shrink-0 mt-0.5"
                 aria-hidden="true"
               />
               <AlertTriangle
                 v-else
-                class="h-4 w-4 text-[var(--status-warning-text)] shrink-0 mt-0.5"
+                class="h-4 w-4 text-(--status-warning-text) shrink-0 mt-0.5"
                 aria-hidden="true"
               />
 
               <div class="min-w-0 space-y-0.5">
-                <p class="font-mono text-xs font-semibold text-[var(--ink-900)] break-words">
+                <p class="font-mono text-xs font-semibold text-(--ink-900) break-words">
                   {{ item.target }}
                 </p>
-                <p class="text-sm text-[var(--ink-700)] leading-relaxed">
+                <p class="text-sm text-(--ink-700) leading-relaxed">
                   {{ item.message }}
                 </p>
               </div>
@@ -218,11 +218,11 @@ function handleReupload() {
 
           <div
             v-if="item.suggestion"
-            class="ml-6 rounded-[4px] border border-[var(--border)] bg-[#fafbf5] px-3 py-2 text-xs text-[var(--ink-700)] flex items-start gap-2"
+            class="ml-6 rounded-md border border-(--border) bg-[#fafbf5] px-3 py-2 text-xs text-(--ink-700) flex items-start gap-2"
           >
-            <Wrench class="h-3.5 w-3.5 text-[var(--ink-700)] shrink-0 mt-0.5" aria-hidden="true" />
+            <Wrench class="h-3.5 w-3.5 text-(--ink-700) shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              <strong class="font-semibold text-[var(--ink-900)]">Saran perbaikan:</strong>
+              <strong class="font-semibold text-(--ink-900)">Saran perbaikan:</strong>
               {{ item.suggestion }}
             </span>
           </div>
@@ -230,7 +230,7 @@ function handleReupload() {
       </ul>
     </section>
 
-    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-(--border) pt-4">
       <UiButton variant="subtle" size="md" :disabled="uploading" @click="emit('prev')">
         <ArrowLeft class="h-4 w-4" aria-hidden="true" />
         <span>Kembali</span>

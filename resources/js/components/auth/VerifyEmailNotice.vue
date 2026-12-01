@@ -80,18 +80,18 @@ async function handleSimulateVerify() {
 <template>
   <div class="space-y-6">
     <div class="space-y-2">
-      <div class="h-10 w-10 rounded-[4px] border border-[var(--border)] bg-[var(--card)] inline-flex items-center justify-center text-[var(--ink-900)]">
+      <div class="h-10 w-10 rounded-md border border-(--border) bg-(--card) inline-flex items-center justify-center text-(--ink-900)">
         <Mail class="h-5 w-5" aria-hidden="true" />
       </div>
 
-      <h1 class="text-2xl font-semibold text-[var(--ink-900)]">
+      <h1 class="text-2xl font-semibold text-(--ink-900)">
         Cek email Anda untuk verifikasi
       </h1>
 
-      <p class="text-sm text-[var(--ink-700)] leading-relaxed">
+      <p class="text-sm text-(--ink-700) leading-relaxed">
         <template v-if="authStore.pendingVerificationEmail">
           Kami telah mengirimkan tautan aktivasi ke
-          <code class="font-mono text-[13px] font-semibold text-[var(--ink-900)]">{{ authStore.pendingVerificationEmail }}</code>.
+          <code class="font-mono text-[13px] font-semibold text-(--ink-900)">{{ authStore.pendingVerificationEmail }}</code>.
           Buka tautan tersebut agar akun Anda bisa digunakan untuk deployment.
         </template>
         <template v-else>
@@ -112,8 +112,8 @@ async function handleSimulateVerify() {
       />
     </div>
 
-    <div class="rounded-[4px] border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5 text-xs text-[var(--ink-700)]">
-      <p class="font-semibold text-[var(--ink-900)]">Belum melihat email masuk?</p>
+    <div class="rounded-md border border-(--border) bg-(--card) p-4 space-y-2.5 text-xs text-(--ink-700)">
+      <p class="font-semibold text-(--ink-900)">Belum melihat email masuk?</p>
       <ul class="space-y-1.5 list-disc pl-4">
         <li>Periksa folder Spam atau Promosi pada layanan email Anda.</li>
         <li>Pastikan alamat email yang didaftarkan tidak salah ketik.</li>
@@ -124,7 +124,7 @@ async function handleSimulateVerify() {
     <div
       v-if="resendStatus"
       role="status"
-      class="rounded-[4px] border border-[var(--status-success-text)]/35 bg-[var(--status-success-bg)] p-3.5 flex items-start gap-2.5 text-xs font-medium text-[var(--status-success-text)]"
+      class="rounded-md border border-(--status-success-text)/35 bg-(--status-success-bg) p-3.5 flex items-start gap-2.5 text-xs font-medium text-(--status-success-text)"
     >
       <CheckCircle2 class="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
       <span>{{ resendStatus }}</span>
@@ -150,15 +150,15 @@ async function handleSimulateVerify() {
       </UiButton>
     </div>
 
-    <p v-if="manualEmailError && authStore.pendingVerificationEmail" role="alert" class="text-xs font-medium text-[var(--status-error-text)]">
+    <p v-if="manualEmailError && authStore.pendingVerificationEmail" role="alert" class="text-xs font-medium text-(--status-error-text)">
       {{ manualEmailError }}
     </p>
 
-    <div class="border-t border-[var(--border)] pt-4 text-sm text-[var(--ink-700)]">
+    <div class="border-t border-(--border) pt-4 text-sm text-(--ink-700)">
       Sudah menyelesaikan verifikasi?
       <RouterLink
         :to="targetEmail ? { name: 'login', query: { email: targetEmail } } : '/login'"
-        class="font-semibold text-[var(--ink-900)] underline underline-offset-4 hover:text-[var(--ink-700)]"
+        class="font-semibold text-(--ink-900) underline underline-offset-4 hover:text-(--ink-700)"
       >
         Lanjut ke halaman Masuk
       </RouterLink>

@@ -39,7 +39,7 @@ defineProps({
 </script>
 
 <template>
-  <div :class="cn('w-full rounded-[4px] border border-[var(--border)] bg-[var(--card)] overflow-hidden', $props.class)">
+  <div :class="cn('w-full rounded-md border border-(--border) bg-(--card) overflow-hidden', $props.class)">
     <div class="w-full overflow-x-auto">
       <table class="w-full border-collapse text-left text-sm">
         <caption v-if="caption" class="sr-only">
@@ -47,13 +47,13 @@ defineProps({
         </caption>
 
         <thead>
-          <tr class="border-b border-[var(--border)] bg-[#f7f9ef]">
+          <tr class="border-b border-(--border) bg-[#f7f9ef]">
             <th
               v-for="col in columns"
               :key="col.key"
               scope="col"
               :class="cn(
-                'px-2.5 first:pl-4 last:pr-4 py-3 text-xs font-semibold text-[var(--ink-700)] whitespace-nowrap',
+                'px-2.5 first:pl-4 last:pr-4 py-3 text-xs font-semibold text-(--ink-700) whitespace-nowrap',
                 col.align === 'right' ? 'text-right' : 'text-left',
               )"
             >
@@ -62,10 +62,10 @@ defineProps({
           </tr>
         </thead>
 
-        <tbody v-if="loading" class="divide-y divide-[var(--border)]">
+        <tbody v-if="loading" class="divide-y divide-(--border)">
           <tr v-for="n in 4" :key="n">
             <td v-for="col in columns" :key="col.key" class="px-2.5 first:pl-4 last:pr-4 py-3.5">
-              <div class="h-4 w-3/4 rounded-[2px] bg-[#edf1e1] animate-pulse" />
+              <div class="h-4 w-3/4 rounded-sm bg-[#edf1e1] animate-pulse" />
             </td>
           </tr>
         </tbody>
@@ -74,10 +74,10 @@ defineProps({
           <tr>
             <td :colspan="columns.length" class="px-6 py-12 text-center">
               <slot name="empty">
-                <p class="text-sm font-semibold text-[var(--ink-900)]">
+                <p class="text-sm font-semibold text-(--ink-900)">
                   {{ emptyTitle }}
                 </p>
-                <p class="mt-1 text-sm text-[var(--ink-500)] max-w-md mx-auto">
+                <p class="mt-1 text-sm text-(--ink-500) max-w-md mx-auto">
                   {{ emptyDescription }}
                 </p>
               </slot>
@@ -85,7 +85,7 @@ defineProps({
           </tr>
         </tbody>
 
-        <tbody v-else class="divide-y divide-[var(--border)]">
+        <tbody v-else class="divide-y divide-(--border)">
           <tr
             v-for="(row, rowIndex) in rows"
             :key="row[rowKey] ?? rowIndex"
@@ -95,7 +95,7 @@ defineProps({
               v-for="col in columns"
               :key="col.key"
               :class="cn(
-                'px-2.5 first:pl-4 last:pr-4 py-3 text-[var(--ink-900)] align-middle',
+                'px-2.5 first:pl-4 last:pr-4 py-3 text-(--ink-900) align-middle',
                 col.align === 'right' ? 'text-right' : 'text-left',
                 col.mono ? 'font-mono text-[13px] tabular-nums' : '',
               )"

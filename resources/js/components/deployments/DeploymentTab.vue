@@ -169,9 +169,9 @@ async function handleUploadVersion({ id, fileName, note }) {
     <div
       v-if="deploymentsStore.error"
       role="alert"
-      class="rounded-[4px] border border-[var(--status-error-text)]/35 bg-[var(--status-error-bg)] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      class="rounded-md border border-(--status-error-text)/35 bg-(--status-error-bg) px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
     >
-      <div class="flex items-start gap-2.5 text-sm text-[var(--status-error-text)]">
+      <div class="flex items-start gap-2.5 text-sm text-(--status-error-text)">
         <AlertCircle class="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
         <span>{{ deploymentsStore.error }}</span>
       </div>

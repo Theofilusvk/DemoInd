@@ -75,7 +75,7 @@ function handleKeydown(event, index) {
       :aria-label="ariaLabel"
       :class="cn(
         'flex items-end gap-6 overflow-x-auto',
-        borderless ? '' : 'border-b border-[var(--border)]',
+        borderless ? '' : 'border-b border-(--border)',
       )"
     >
       <button
@@ -92,8 +92,8 @@ function handleKeydown(event, index) {
         :class="cn(
           'relative pb-3 pt-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-2',
           modelValue === tab.value
-            ? 'text-[var(--ink-900)] font-semibold'
-            : 'text-[var(--ink-500)] hover:text-[var(--ink-900)]',
+            ? 'text-(--ink-900) font-semibold'
+            : 'text-(--ink-500) hover:text-(--ink-900)',
         )"
         @click="selectTab(tab.value, tab.disabled)"
         @keydown="handleKeydown($event, index)"
@@ -101,7 +101,7 @@ function handleKeydown(event, index) {
         <span>{{ tab.label }}</span>
         <span
           v-if="tab.count !== undefined"
-          class="font-mono text-xs tabular-nums text-[var(--ink-500)]"
+          class="font-mono text-xs tabular-nums text-(--ink-500)"
         >
           ({{ tab.count }})
         </span>

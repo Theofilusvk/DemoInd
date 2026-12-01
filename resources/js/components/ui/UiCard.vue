@@ -27,20 +27,20 @@ const hasHeader = computed(() => Boolean(props.title || props.description));
 <template>
   <section
     :class="cn(
-      'rounded-[4px] bg-[var(--card)] border border-[var(--border)]',
+      'rounded-md bg-(--card) border border-(--border)',
       props.class,
     )"
   >
     <header
       v-if="hasHeader || $slots.header"
-      class="flex items-start justify-between gap-4 border-b border-[var(--border)] px-5 py-4"
+      class="flex items-start justify-between gap-4 border-b border-(--border) px-5 py-4"
     >
       <slot name="header">
         <div class="min-w-0">
-          <h3 v-if="title" class="text-base font-semibold text-[var(--ink-900)]">
+          <h3 v-if="title" class="text-base font-semibold text-(--ink-900)">
             {{ title }}
           </h3>
-          <p v-if="description" class="mt-0.5 text-sm text-[var(--ink-500)]">
+          <p v-if="description" class="mt-0.5 text-sm text-(--ink-500)">
             {{ description }}
           </p>
         </div>
@@ -56,7 +56,7 @@ const hasHeader = computed(() => Boolean(props.title || props.description));
 
     <footer
       v-if="$slots.footer"
-      class="border-t border-[var(--border)] bg-[#fafbf5] px-5 py-3.5 rounded-b-[4px]"
+      class="border-t border-(--border) bg-[#fafbf5] px-5 py-3.5 rounded-b-[4px]"
     >
       <slot name="footer" />
     </footer>

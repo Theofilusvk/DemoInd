@@ -27,11 +27,11 @@ function selectStack(stack) {
 
 <template>
   <UiCard padding="lg" class="space-y-5">
-    <div class="space-y-1 border-b border-[var(--border)] pb-4">
-      <h2 class="text-base font-semibold text-[var(--ink-900)]">
+    <div class="space-y-1 border-b border-(--border) pb-4">
+      <h2 class="text-base font-semibold text-(--ink-900)">
         Langkah 2: Pilih stack teknologi
       </h2>
-      <p class="text-sm text-[var(--ink-500)]">
+      <p class="text-sm text-(--ink-500)">
         Pilih framework yang digunakan proyek Anda agar DemoInd menyiapkan panduan folder dan aturan validasi yang tepat.
       </p>
     </div>
@@ -40,7 +40,7 @@ function selectStack(stack) {
       <div
         v-for="n in 4"
         :key="n"
-        class="h-32 rounded-[4px] border border-[var(--border)] bg-[#f7f9ef] animate-pulse"
+        class="h-32 rounded-md border border-(--border) bg-[#f7f9ef] animate-pulse"
       />
     </div>
 
@@ -53,12 +53,12 @@ function selectStack(stack) {
         :aria-checked="selectedSlug === stack.slug ? 'true' : 'false'"
         :disabled="!stack.is_active"
         :class="[
-          'text-left rounded-[4px] border p-4 transition-colors flex flex-col justify-between gap-3',
+          'text-left rounded-md border p-4 transition-colors flex flex-col justify-between gap-3',
           stack.is_active
             ? selectedSlug === stack.slug
-              ? 'border-[var(--ink-900)] bg-[#fafcf2] cursor-pointer'
-              : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--ink-500)] cursor-pointer'
-            : 'border-[var(--border)] bg-[#f5f7ee] opacity-65 cursor-not-allowed',
+              ? 'border-(--ink-900) bg-[#fafcf2] cursor-pointer'
+              : 'border-(--border) bg-(--card) hover:border-(--ink-500) cursor-pointer'
+            : 'border-(--border) bg-[#f5f7ee] opacity-65 cursor-not-allowed',
         ]"
         @click="selectStack(stack)"
       >
@@ -67,20 +67,20 @@ function selectStack(stack) {
             <div class="flex items-center gap-2.5 min-w-0">
               <span
                 :class="[
-                  'h-8 w-8 shrink-0 rounded-[4px] border flex items-center justify-center',
+                  'h-8 w-8 shrink-0 rounded-md border flex items-center justify-center',
                   selectedSlug === stack.slug && stack.is_active
-                    ? 'bg-[var(--ink-900)] text-[var(--yellow-300)] border-[var(--ink-900)]'
-                    : 'bg-[var(--bg)] text-[var(--ink-700)] border-[var(--border)]',
+                    ? 'bg-(--ink-900) text-(--yellow-300) border-(--ink-900)'
+                    : 'bg-(--bg) text-(--ink-700) border-(--border)',
                 ]"
               >
                 <Check v-if="selectedSlug === stack.slug && stack.is_active" class="h-4 w-4" aria-hidden="true" />
                 <Layers v-else class="h-4 w-4" aria-hidden="true" />
               </span>
               <div class="min-w-0">
-                <p class="text-sm font-semibold text-[var(--ink-900)] truncate">
+                <p class="text-sm font-semibold text-(--ink-900) truncate">
                   {{ stack.name }}
                 </p>
-                <p class="font-mono text-xs text-[var(--ink-500)] truncate">
+                <p class="font-mono text-xs text-(--ink-500) truncate">
                   {{ stack.version }}
                 </p>
               </div>
@@ -91,21 +91,21 @@ function selectStack(stack) {
             </UiBadge>
           </div>
 
-          <p class="text-xs text-[var(--ink-700)] leading-relaxed">
+          <p class="text-xs text-(--ink-700) leading-relaxed">
             {{ stack.description }}
           </p>
         </div>
 
-        <p v-if="!stack.is_active" class="text-[11px] font-medium text-[var(--ink-500)]">
+        <p v-if="!stack.is_active" class="text-[11px] font-medium text-(--ink-500)">
           Dukungan stack ini sedang disiapkan dan belum dapat dipilih.
         </p>
-        <p v-else class="text-[11px] font-medium text-[var(--status-success-text)]">
+        <p v-else class="text-[11px] font-medium text-(--status-success-text)">
           {{ selectedSlug === stack.slug ? 'Dipilih untuk deployment ini' : 'Klik untuk memilih stack ini' }}
         </p>
       </button>
     </div>
 
-    <div class="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
+    <div class="flex items-center justify-between gap-3 border-t border-(--border) pt-4">
       <UiButton variant="subtle" size="md" @click="emit('prev')">
         <ArrowLeft class="h-4 w-4" aria-hidden="true" />
         <span>Kembali</span>

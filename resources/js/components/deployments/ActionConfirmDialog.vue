@@ -78,16 +78,16 @@ onBeforeUnmount(() => {
         role="dialog"
         aria-modal="true"
         :aria-label="title"
-        class="relative z-10 w-full max-w-md rounded-[4px] border border-[var(--border)] bg-[var(--card)]"
+        class="relative z-10 w-full max-w-md rounded-md border border-(--border) bg-(--card)"
       >
-        <div class="flex items-start justify-between gap-3 border-b border-[var(--border)] px-5 py-4 bg-[#fafbf5]">
+        <div class="flex items-start justify-between gap-3 border-b border-(--border) px-5 py-4 bg-[#fafbf5]">
           <div class="flex items-center gap-2.5">
             <AlertTriangle
               class="h-4 w-4 shrink-0"
-              :class="confirmVariant === 'danger' ? 'text-[var(--status-error-text)]' : 'text-[var(--status-warning-text)]'"
+              :class="confirmVariant === 'danger' ? 'text-(--status-error-text)' : 'text-(--status-warning-text)'"
               aria-hidden="true"
             />
-            <h2 class="text-sm font-semibold text-[var(--ink-900)]">
+            <h2 class="text-sm font-semibold text-(--ink-900)">
               {{ title }}
             </h2>
           </div>
@@ -96,7 +96,7 @@ onBeforeUnmount(() => {
             type="button"
             aria-label="Tutup dialog konfirmasi"
             :disabled="loading"
-            class="h-7 w-7 inline-flex items-center justify-center rounded-[4px] text-[var(--ink-500)] hover:text-[var(--ink-900)] cursor-pointer disabled:opacity-50"
+            class="h-7 w-7 inline-flex items-center justify-center rounded-md text-(--ink-500) hover:text-(--ink-900) cursor-pointer disabled:opacity-50"
             @click="emit('cancel')"
           >
             <X class="h-4 w-4" aria-hidden="true" />
@@ -104,17 +104,17 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="px-5 py-4">
-          <p class="text-sm text-[var(--ink-700)] leading-relaxed">
+          <p class="text-sm text-(--ink-700) leading-relaxed">
             {{ description }}
           </p>
         </div>
 
-        <div class="flex items-center justify-end gap-2 border-t border-[var(--border)] bg-[#fafbf5] px-5 py-3">
+        <div class="flex items-center justify-end gap-2 border-t border-(--border) bg-[#fafbf5] px-5 py-3">
           <button
             ref="cancelBtnRef"
             type="button"
             :disabled="loading"
-            class="h-9 px-3.5 rounded-[4px] border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--ink-900)] hover:border-[var(--ink-500)] transition-colors cursor-pointer disabled:opacity-50"
+            class="h-9 px-3.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-900) hover:border-(--ink-500) transition-colors cursor-pointer disabled:opacity-50"
             @click="emit('cancel')"
           >
             Batal

@@ -11,18 +11,18 @@ import VerifyEmailNotice from '@/components/auth/VerifyEmailNotice.vue';
     <VerifyEmailNotice />
 
     <template #panel>
-      <ol class="border-t border-[var(--border)] divide-y divide-[var(--border)] text-sm">
+      <ol class="border-t border-(--border) divide-y divide-(--border) text-sm">
         <li class="py-3.5 flex items-baseline gap-3">
-          <span class="font-mono text-xs text-[var(--ink-500)] tabular-nums">01</span>
-          <span class="text-[var(--ink-900)]">Buka email berjudul konfirmasi pendaftaran dari DemoInd.</span>
+          <span class="font-mono text-xs text-(--ink-500) tabular-nums">01</span>
+          <span class="text-(--ink-900)">Buka email berjudul konfirmasi pendaftaran dari DemoInd.</span>
         </li>
         <li class="py-3.5 flex items-baseline gap-3">
-          <span class="font-mono text-xs text-[var(--ink-500)] tabular-nums">02</span>
-          <span class="text-[var(--ink-900)]">Klik tombol verifikasi untuk mengaktifkan akses dashboard.</span>
+          <span class="font-mono text-xs text-(--ink-500) tabular-nums">02</span>
+          <span class="text-(--ink-900)">Klik tombol verifikasi untuk mengaktifkan akses dashboard.</span>
         </li>
         <li class="py-3.5 flex items-baseline gap-3">
-          <span class="font-mono text-xs text-[var(--ink-500)] tabular-nums">03</span>
-          <span class="text-[var(--ink-900)]">Masuk kembali dan mulai Submission proyek Laravel pertama Anda.</span>
+          <span class="font-mono text-xs text-(--ink-500) tabular-nums">03</span>
+          <span class="text-(--ink-900)">Masuk kembali dan mulai Submission proyek Laravel pertama Anda.</span>
         </li>
       </ol>
     </template>

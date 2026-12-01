@@ -43,12 +43,12 @@ function lineClass(line) {
     return 'text-[#ffb4ab]';
   }
   if (text.includes('Saran:')) {
-    return 'text-[var(--yellow-300)]';
+    return 'text-(--yellow-300)';
   }
   if (text.includes('200 OK') || text.includes('selesai dan aktif') || text.includes('kini aktif')) {
-    return 'text-[var(--green-300)]';
+    return 'text-(--green-300)';
   }
-  return 'text-[var(--terminal-text)]';
+  return 'text-(--terminal-text)';
 }
 
 async function copyLogs() {
@@ -77,49 +77,49 @@ async function copyLogs() {
       <!-- Ringkasan aplikasi -->
       <section aria-labelledby="detail-info-heading" class="space-y-3">
         <div class="flex items-center justify-between gap-3">
-          <h3 id="detail-info-heading" class="text-xs font-semibold uppercase tracking-wide text-[var(--ink-500)]">
+          <h3 id="detail-info-heading" class="text-xs font-semibold uppercase tracking-wide text-(--ink-500)">
             Informasi Aplikasi
           </h3>
           <DeploymentStatusBadge :status="deployment.status" />
         </div>
 
-        <p class="text-sm text-[var(--ink-700)] leading-relaxed">
+        <p class="text-sm text-(--ink-700) leading-relaxed">
           {{ deployment.description }}
         </p>
 
-        <dl class="grid grid-cols-2 gap-px bg-[var(--border)] border border-[var(--border)] rounded-[4px] overflow-hidden">
-          <div class="bg-[var(--card)] p-3">
-            <dt class="text-xs text-[var(--ink-500)]">Stack</dt>
-            <dd class="mt-0.5 text-sm font-medium text-[var(--ink-900)]">
+        <dl class="grid grid-cols-2 gap-px bg-(--border) border border-(--border) rounded-md overflow-hidden">
+          <div class="bg-(--card) p-3">
+            <dt class="text-xs text-(--ink-500)">Stack</dt>
+            <dd class="mt-0.5 text-sm font-medium text-(--ink-900)">
               {{ deployment.stack }}
             </dd>
           </div>
-          <div class="bg-[var(--card)] p-3">
-            <dt class="text-xs text-[var(--ink-500)]">Versi aktif</dt>
-            <dd class="mt-0.5 font-mono text-sm font-semibold text-[var(--ink-900)] tabular-nums">
+          <div class="bg-(--card) p-3">
+            <dt class="text-xs text-(--ink-500)">Versi aktif</dt>
+            <dd class="mt-0.5 font-mono text-sm font-semibold text-(--ink-900) tabular-nums">
               {{ deployment.active_version }}
             </dd>
           </div>
-          <div class="bg-[var(--card)] p-3">
-            <dt class="text-xs text-[var(--ink-500)]">Deploy terakhir</dt>
-            <dd class="mt-0.5 font-mono text-xs text-[var(--ink-900)] tabular-nums">
+          <div class="bg-(--card) p-3">
+            <dt class="text-xs text-(--ink-500)">Deploy terakhir</dt>
+            <dd class="mt-0.5 font-mono text-xs text-(--ink-900) tabular-nums">
               {{ deployment.last_deployed_at }}
             </dd>
           </div>
-          <div class="bg-[var(--card)] p-3">
-            <dt class="text-xs text-[var(--ink-500)]">Alamat URL</dt>
+          <div class="bg-(--card) p-3">
+            <dt class="text-xs text-(--ink-500)">Alamat URL</dt>
             <dd class="mt-0.5 truncate">
               <a
                 v-if="deployment.status === 'success'"
                 :href="deployment.url"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex items-center gap-1 font-mono text-xs text-[var(--ink-900)] underline underline-offset-2"
+                class="inline-flex items-center gap-1 font-mono text-xs text-(--ink-900) underline underline-offset-2"
               >
                 <span class="truncate">{{ deployment.url.replace(/^https?:\/\//, '') }}</span>
                 <ExternalLink class="h-3 w-3 shrink-0" aria-hidden="true" />
               </a>
-              <span v-else class="font-mono text-xs text-[var(--ink-500)]">
+              <span v-else class="font-mono text-xs text-(--ink-500)">
                 {{ deployment.url.replace(/^https?:\/\//, '') }}
               </span>
             </dd>
@@ -160,17 +160,17 @@ async function copyLogs() {
       </section>
 
       <!-- Riwayat versi -->
-      <section aria-labelledby="detail-versions-heading" class="space-y-3 border-t border-[var(--border)] pt-5">
+      <section aria-labelledby="detail-versions-heading" class="space-y-3 border-t border-(--border) pt-5">
         <div class="flex items-center justify-between gap-2">
-          <h3 id="detail-versions-heading" class="text-xs font-semibold uppercase tracking-wide text-[var(--ink-500)]">
+          <h3 id="detail-versions-heading" class="text-xs font-semibold uppercase tracking-wide text-(--ink-500)">
             Riwayat Versi
           </h3>
-          <span class="font-mono text-xs text-[var(--ink-500)] tabular-nums">
+          <span class="font-mono text-xs text-(--ink-500) tabular-nums">
             {{ deployment.versions?.length || 0 }} rilis
           </span>
         </div>
 
-        <ul class="divide-y divide-[var(--border)] border border-[var(--border)] rounded-[4px] bg-[var(--card)]">
+        <ul class="divide-y divide-(--border) border border-(--border) rounded-md bg-(--card)">
           <li
             v-for="ver in deployment.versions"
             :key="`${ver.version}-${ver.deployed_at}`"
@@ -178,7 +178,7 @@ async function copyLogs() {
           >
             <div class="min-w-0 space-y-1">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-mono text-sm font-semibold text-[var(--ink-900)] tabular-nums">
+                <span class="font-mono text-sm font-semibold text-(--ink-900) tabular-nums">
                   {{ ver.version }}
                 </span>
                 <UiBadge v-if="ver.version === deployment.active_version" variant="info" mono>
@@ -186,10 +186,10 @@ async function copyLogs() {
                 </UiBadge>
                 <DeploymentStatusBadge :status="ver.status" />
               </div>
-              <p class="text-xs text-[var(--ink-700)]">
+              <p class="text-xs text-(--ink-700)">
                 {{ ver.note }}
               </p>
-              <p class="font-mono text-[11px] text-[var(--ink-500)] tabular-nums">
+              <p class="font-mono text-[11px] text-(--ink-500) tabular-nums">
                 {{ ver.deployed_at }}
               </p>
             </div>
@@ -209,29 +209,29 @@ async function copyLogs() {
       </section>
 
       <!-- Log deployment -->
-      <section aria-labelledby="detail-logs-heading" class="space-y-2.5 border-t border-[var(--border)] pt-5">
+      <section aria-labelledby="detail-logs-heading" class="space-y-2.5 border-t border-(--border) pt-5">
         <div class="flex items-center justify-between gap-2">
           <h3
             id="detail-logs-heading"
-            class="text-xs font-semibold uppercase tracking-wide text-[var(--ink-500)] inline-flex items-center gap-1.5"
+            class="text-xs font-semibold uppercase tracking-wide text-(--ink-500) inline-flex items-center gap-1.5"
           >
-            <Terminal class="h-3.5 w-3.5 text-[var(--ink-700)]" aria-hidden="true" />
+            <Terminal class="h-3.5 w-3.5 text-(--ink-700)" aria-hidden="true" />
             <span>Log Deployment</span>
           </h3>
 
           <button
             type="button"
-            class="h-7 px-2 inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--ink-700)] hover:text-[var(--ink-900)] hover:border-[var(--ink-500)] transition-colors cursor-pointer"
+            class="h-7 px-2 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-500) transition-colors cursor-pointer"
             @click="copyLogs"
           >
-            <Check v-if="copied" class="h-3.5 w-3.5 text-[var(--status-success-text)]" aria-hidden="true" />
+            <Check v-if="copied" class="h-3.5 w-3.5 text-(--status-success-text)" aria-hidden="true" />
             <Copy v-else class="h-3.5 w-3.5" aria-hidden="true" />
             <span>{{ copied ? 'Tersalin' : 'Salin log' }}</span>
           </button>
         </div>
 
-        <div class="rounded-[4px] border border-[var(--ink-900)] bg-[var(--terminal-bg)] overflow-hidden">
-          <div class="flex items-center justify-between px-3.5 py-2 border-b border-white/10 text-[11px] font-mono text-[var(--terminal-muted)]">
+        <div class="rounded-md border border-(--ink-900) bg-(--terminal-bg) overflow-hidden">
+          <div class="flex items-center justify-between px-3.5 py-2 border-b border-white/10 text-[11px] font-mono text-(--terminal-muted)">
             <span>{{ deployment.name }} · {{ deployment.active_version }}</span>
             <span class="tabular-nums">{{ deployment.logs?.length || 0 }} baris</span>
           </div>
@@ -246,7 +246,7 @@ async function copyLogs() {
               :key="index"
               :class="['break-words', lineClass(line)]"
             >
-              <span class="select-none text-[var(--terminal-muted)] mr-2 tabular-nums">
+              <span class="select-none text-(--terminal-muted) mr-2 tabular-nums">
                 {{ String(index + 1).padStart(2, '0') }}
               </span>
               <span>{{ line }}</span>

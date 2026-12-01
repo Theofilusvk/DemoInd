@@ -66,14 +66,14 @@ onBeforeUnmount(() => {
         role="dialog"
         aria-modal="true"
         :aria-label="title || 'Panel detail'"
-        class="relative z-10 flex h-full w-full max-w-xl flex-col bg-[var(--card)] border-l border-[var(--border)]"
+        class="relative z-10 flex h-full w-full max-w-xl flex-col bg-(--card) border-l border-(--border)"
       >
-        <header class="flex items-start justify-between gap-4 border-b border-[var(--border)] px-5 py-4 bg-[#fafbf5]">
+        <header class="flex items-start justify-between gap-4 border-b border-(--border) px-5 py-4 bg-[#fafbf5]">
           <div class="min-w-0">
-            <h2 class="text-base font-semibold text-[var(--ink-900)] truncate">
+            <h2 class="text-base font-semibold text-(--ink-900) truncate">
               {{ title }}
             </h2>
-            <p v-if="subtitle" class="mt-0.5 text-xs text-[var(--ink-500)] font-mono truncate">
+            <p v-if="subtitle" class="mt-0.5 text-xs text-(--ink-500) font-mono truncate">
               {{ subtitle }}
             </p>
           </div>
@@ -82,7 +82,7 @@ onBeforeUnmount(() => {
             ref="closeBtnRef"
             type="button"
             aria-label="Tutup panel"
-            class="h-8 w-8 shrink-0 inline-flex items-center justify-center rounded-[4px] border border-[var(--border)] bg-[var(--card)] text-[var(--ink-700)] hover:text-[var(--ink-900)] hover:border-[var(--ink-500)] transition-colors cursor-pointer"
+            class="h-8 w-8 shrink-0 inline-flex items-center justify-center rounded-md border border-(--border) bg-(--card) text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-500) transition-colors cursor-pointer"
             @click="emit('close')"
           >
             <X class="h-4 w-4" aria-hidden="true" />
@@ -95,7 +95,7 @@ onBeforeUnmount(() => {
 
         <footer
           v-if="$slots.footer"
-          class="border-t border-[var(--border)] bg-[#fafbf5] px-5 py-3.5 flex items-center justify-end gap-2"
+          class="border-t border-(--border) bg-[#fafbf5] px-5 py-3.5 flex items-center justify-end gap-2"
         >
           <slot name="footer" />
         </footer>

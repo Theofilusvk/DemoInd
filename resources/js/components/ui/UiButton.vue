@@ -5,16 +5,16 @@ import { Loader2 } from 'lucide-vue-next';
 import { cn } from '@/utils/cn';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-[4px] font-medium whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none',
+  'inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none',
   {
     variants: {
       variant: {
-        primary: 'bg-[var(--ink-900)] text-white hover:bg-[var(--ink-700)] border border-[var(--ink-900)]',
-        secondary: 'bg-[var(--yellow-300)] text-[var(--ink-900)] hover:bg-[var(--yellow-500)] border border-[var(--ink-900)]/15',
-        outline: 'bg-transparent text-[var(--ink-900)] border border-[var(--ink-900)] hover:bg-[var(--green-100)]/60',
-        subtle: 'bg-[var(--card)] text-[var(--ink-900)] border border-[var(--border)] hover:border-[var(--ink-500)]',
-        ghost: 'bg-transparent text-[var(--ink-700)] border border-transparent hover:bg-[var(--border)]/45 hover:text-[var(--ink-900)]',
-        danger: 'bg-[var(--status-error-bg)] text-[var(--status-error-text)] border border-[var(--status-error-text)]/35 hover:bg-[#f6d3d0]',
+        primary: 'bg-(--ink-900) text-white hover:bg-(--ink-700) border border-(--ink-900)',
+        secondary: 'bg-(--yellow-300) text-(--ink-900) hover:bg-(--yellow-500) border border-(--ink-900)/15',
+        outline: 'bg-transparent text-(--ink-900) border border-(--ink-900) hover:bg-(--green-100)/60',
+        subtle: 'bg-(--card) text-(--ink-900) border border-(--border) hover:border-(--ink-500)',
+        ghost: 'bg-transparent text-(--ink-700) border border-transparent hover:bg-(--border)/45 hover:text-(--ink-900)',
+        danger: 'bg-(--status-error-bg) text-(--status-error-text) border border-(--status-error-text)/35 hover:bg-[#f6d3d0]',
       },
       size: {
         sm: 'h-9 px-3 text-xs',

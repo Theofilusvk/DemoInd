@@ -36,10 +36,10 @@ function isFolder(item) {
 <template>
   <div
     :class="cn(
-      'rounded-[4px] border overflow-hidden',
+      'rounded-md border overflow-hidden',
       variant === 'terminal'
-        ? 'bg-[var(--terminal-bg)] border-[var(--terminal-border)] text-[var(--terminal-text)]'
-        : 'bg-[var(--card)] border-[var(--border)] text-[var(--ink-900)]',
+        ? 'bg-(--terminal-bg) border-(--terminal-border) text-(--terminal-text)'
+        : 'bg-(--card) border-(--border) text-(--ink-900)',
       props.class,
     )"
   >
@@ -47,15 +47,15 @@ function isFolder(item) {
       :class="cn(
         'flex items-center justify-between gap-3 px-4 py-2.5 border-b font-mono text-xs',
         variant === 'terminal'
-          ? 'border-[var(--terminal-border)] text-[var(--terminal-muted)] bg-[#11170e]'
-          : 'border-[var(--border)] text-[var(--ink-500)] bg-[#f7f9ef]',
+          ? 'border-(--terminal-border) text-(--terminal-muted) bg-[#11170e]'
+          : 'border-(--border) text-(--ink-500) bg-[#f7f9ef]',
       )"
     >
       <span class="font-medium truncate">{{ rootLabel }}</span>
       <span class="tabular-nums shrink-0">{{ items.length }} item</span>
     </div>
 
-    <ul class="divide-y" :class="variant === 'terminal' ? 'divide-[#232d1d]' : 'divide-[var(--border)]/70'">
+    <ul class="divide-y" :class="variant === 'terminal' ? 'divide-[#232d1d]' : 'divide-(--border)/70'">
       <li
         v-for="(item, index) in items"
         :key="item.path"
@@ -69,7 +69,7 @@ function isFolder(item) {
             aria-hidden="true"
             :class="cn(
               'font-mono text-xs select-none shrink-0',
-              variant === 'terminal' ? 'text-[#6c7b61]' : 'text-[var(--ink-300)]',
+              variant === 'terminal' ? 'text-[#6c7b61]' : 'text-(--ink-300)',
             )"
           >
             {{ index === items.length - 1 ? '└──' : '├──' }}
@@ -79,7 +79,7 @@ function isFolder(item) {
             v-if="isFolder(item)"
             :class="cn(
               'h-4 w-4 shrink-0 mt-0.5 sm:mt-0',
-              variant === 'terminal' ? 'text-[var(--yellow-300)]' : 'text-[var(--ink-700)]',
+              variant === 'terminal' ? 'text-(--yellow-300)' : 'text-(--ink-700)',
             )"
             aria-hidden="true"
           />
@@ -87,7 +87,7 @@ function isFolder(item) {
             v-else
             :class="cn(
               'h-4 w-4 shrink-0 mt-0.5 sm:mt-0',
-              variant === 'terminal' ? 'text-[var(--green-300)]' : 'text-[var(--ink-500)]',
+              variant === 'terminal' ? 'text-(--green-300)' : 'text-(--ink-500)',
             )"
             aria-hidden="true"
           />
@@ -96,7 +96,7 @@ function isFolder(item) {
             <code
               :class="cn(
                 'font-mono text-[13px] font-medium shrink-0',
-                variant === 'terminal' ? 'text-[#f2f7ec]' : 'text-[var(--ink-900)]',
+                variant === 'terminal' ? 'text-[#f2f7ec]' : 'text-(--ink-900)',
               )"
             >
               {{ item.path }}
@@ -105,7 +105,7 @@ function isFolder(item) {
               v-if="item.description"
               :class="cn(
                 'text-xs leading-relaxed',
-                variant === 'terminal' ? 'text-[var(--terminal-muted)]' : 'text-[var(--ink-500)]',
+                variant === 'terminal' ? 'text-(--terminal-muted)' : 'text-(--ink-500)',
               )"
             >
               {{ item.description }}
@@ -122,10 +122,10 @@ function isFolder(item) {
           </UiBadge>
           <span
             v-else
-            class="font-mono text-[11px] px-1.5 py-0.5 rounded-[2px] border"
+            class="font-mono text-[11px] px-1.5 py-0.5 rounded-sm border"
             :class="item.is_required
-              ? 'border-[#3e5232] text-[var(--green-300)] bg-[#1e2a17]'
-              : 'border-[#333f2c] text-[var(--terminal-muted)]'"
+              ? 'border-[#3e5232] text-(--green-300) bg-[#1e2a17]'
+              : 'border-[#333f2c] text-(--terminal-muted)'"
           >
             {{ item.is_required ? 'wajib' : 'opsional' }}
           </span>
