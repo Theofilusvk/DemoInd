@@ -244,7 +244,7 @@ async function copyLogs() {
             <p
               v-for="(line, index) in deployment.logs"
               :key="index"
-              :class="['break-words', lineClass(line)]"
+              :class="['wrap-break-word', lineClass(line)]"
             >
               <span class="select-none text-(--terminal-muted) mr-2 tabular-nums">
                 {{ String(index + 1).padStart(2, '0') }}

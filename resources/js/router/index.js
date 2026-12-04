@@ -4,6 +4,7 @@ import LoginPage from '@/pages/LoginPage.vue';
 import RegisterPage from '@/pages/RegisterPage.vue';
 import VerifyEmailPage from '@/pages/VerifyEmailPage.vue';
 import DashboardPage from '@/pages/DashboardPage.vue';
+import AdminStacksPage from '@/pages/AdminStacksPage.vue';
 import { useAuthStore } from '@/stores/auth';
 
 export const routes = [
@@ -56,6 +57,17 @@ export const routes = [
     },
   },
   {
+    path: '/admin/stacks',
+    name: 'admin-stacks',
+    component: AdminStacksPage,
+    meta: {
+      title: 'Kelola Stack — DemoInd',
+      layout: 'dashboard',
+      requiresAuth: true,
+      requiresAdmin: true,
+    },
+  },
+  {
     path: '/:pathMatch(.*)*',
     redirect: '/',
   },
@@ -83,6 +95,10 @@ router.beforeEach((to) => {
       name: 'login',
       query: { redirect: to.fullPath },
     };
+  }
+
+  if (to.meta?.requiresAdmin && !authStore.isAdmin) {
+    return { name: 'dashboard' };
   }
 
   if (to.meta?.guestOnly && authStore.isAuthenticated) {

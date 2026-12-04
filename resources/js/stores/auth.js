@@ -21,6 +21,7 @@ export const useAuthStore = defineStore('auth', () => {
   const pendingVerificationEmail = ref(sessionStorage.getItem(PENDING_EMAIL_KEY) || '');
 
   const isAuthenticated = computed(() => Boolean(user.value && token.value));
+  const isAdmin = computed(() => user.value?.role === 'admin');
 
   function setToken(nextToken) {
     token.value = nextToken || '';
@@ -34,15 +35,8 @@ export const useAuthStore = defineStore('auth', () => {
   }
   function setPendingVerificationEmail(email) {
     pendingVerificationEmail.value = email || '';
-    try {
-      if (email) {
-        sessionStorage.setItem(PENDING_EMAIL_KEY, email);
-      } else {
-        sessionStorage.removeItem(PENDING_EMAIL_KEY);
-      }
-    } catch {
-      // Abaikan jika sessionStorage tidak tersedia
-    }
+    if (email) sessionStorage.setItem(PENDING_EMAIL_KEY, email);
+    else sessionStorage.removeItem(PENDING_EMAIL_KEY);
   }
 
   async function login(credentials) {
@@ -78,9 +72,9 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-return {
-  user, token, pendingVerificationEmail, isAuthenticated,
-  setUser, setToken, setPendingVerificationEmail,
-  login, register, fetchMe, logout,
-};
+  return {
+    user, token, pendingVerificationEmail, isAuthenticated, isAdmin,
+    setUser, setToken, setPendingVerificationEmail,
+    login, register, fetchMe, logout,
+  };
 });

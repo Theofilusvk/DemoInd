@@ -94,7 +94,7 @@ async function handleSubmit() {
 
     toastStore.push({
       title: 'Akun berhasil dibuat',
-      description: 'Silakan cek email Anda untuk menyelesaikan verifikasi akun.',
+      description: 'Silakan masuk menggunakan email dan kata sandi Anda.',
       variant: 'success',
     });
 

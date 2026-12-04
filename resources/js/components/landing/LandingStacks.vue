@@ -2,9 +2,9 @@
 import { computed, onMounted, ref } from 'vue';
 import { Check, ArrowRight } from 'lucide-vue-next';
 import { UiBadge, UiButton } from '@/components/ui';
-import { api, MOCK_STACKS } from '@/services/api';
+import { stackApi } from '@/services/stackApi';
 
-const stacks = ref(MOCK_STACKS);
+const stacks = ref([]);
 
 const activeStack = computed(() => stacks.value.find((item) => item.is_active) || stacks.value[0]);
 const upcomingStacks = computed(() => stacks.value.filter((item) => !item.is_active));
@@ -17,7 +17,11 @@ const laravelAutomation = [
 ];
 
 onMounted(async () => {
-  stacks.value = await api.getStacks();
+  try {
+    stacks.value = await stackApi.list();
+  } catch {
+    stacks.value = [];
+  }
 });
 </script>
 

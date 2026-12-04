@@ -1,8 +1,9 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { AlertCircle, RefreshCw, RotateCcw } from 'lucide-vue-next';
 import { UiButton, UiStepper } from '@/components/ui';
 import { api } from '@/services/api';
+import { stackApi } from '@/services/stackApi';
 import { useDeploymentsStore } from '@/stores/deployments';
 import { useToastStore } from '@/stores/toast';
 import { useWizardStore } from '@/stores/wizard';
@@ -33,21 +34,35 @@ const hasDraftData = computed(
     wizardStore.currentStep > 1,
 );
 
+// Muat panduan folder & aturan validasi sesuai stack yang dipilih
+async function loadStackDetails(stack) {
+  if (!stack) return;
+  const [guideList, ruleList] = await Promise.all([
+    stackApi.getFolderGuides(stack.id),
+    stackApi.getRules(stack.id),
+  ]);
+  folderGuides.value = guideList;
+  validationRules.value = ruleList;
+}
+
 async function loadReferenceData() {
   loadingReference.value = true;
   referenceError.value = '';
   try {
-    const [stackList, guideList, ruleList, defaultEnvKeys] = await Promise.all([
-      api.getStacks(),
-      api.getFolderGuides('laravel'),
-      api.getValidationRules('laravel'),
-      api.getEnvExampleKeys('laravel'),
-    ]);
+    const stackList = await stackApi.list();
     stacks.value = stackList;
-    folderGuides.value = guideList;
-    validationRules.value = ruleList;
+
+    const chosen = stackList.find((s) => s.slug === wizardStore.selectedStackSlug)
+      || stackList.find((s) => s.is_active)
+      || stackList[0];
+
+    if (chosen) {
+      wizardStore.selectedStackSlug = chosen.slug;
+      await loadStackDetails(chosen);
+    }
+
     if (wizardStore.envKeys.length === 0) {
-      wizardStore.envKeys = defaultEnvKeys;
+      wizardStore.envKeys = await api.getEnvExampleKeys('laravel');
     }
   } catch {
     referenceError.value = 'Gagal memuat data panduan stack dan aturan validasi. Coba muat ulang.';
@@ -55,6 +70,11 @@ async function loadReferenceData() {
     loadingReference.value = false;
   }
 }
+
+watch(() => wizardStore.selectedStackSlug, (slug) => {
+  const chosen = stacks.value.find((s) => s.slug === slug);
+  if (chosen) loadStackDetails(chosen);
+});
 
 onMounted(() => {
   loadReferenceData();

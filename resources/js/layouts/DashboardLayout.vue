@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { LogOut } from 'lucide-vue-next';
+import { LogOut, SlidersHorizontal } from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
 import { useDeploymentsStore } from '@/stores/deployments';
 import { useToastStore } from '@/stores/toast';
@@ -16,6 +16,10 @@ const props = defineProps({
   deploymentCount: {
     type: Number,
     default: undefined,
+  },
+  showTabs: {
+    type: Boolean,
+    default: true,
   },
 });
 
@@ -80,6 +84,14 @@ async function handleLogout() {
         </RouterLink>
 
         <div class="flex items-center gap-3 sm:gap-4 shrink-0 min-w-0">
+          <RouterLink
+            v-if="authStore.isAdmin"
+            to="/admin/stacks"
+            class="inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--bg) px-2.5 py-1 text-xs font-medium text-(--ink-900) hover:border-(--ink-500) whitespace-nowrap shrink-0 transition-colors"
+          >
+            <SlidersHorizontal class="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Admin Stack</span>
+          </RouterLink>
           <span class="text-sm font-medium text-(--ink-900) truncate max-w-32.5 sm:max-w-none">
             {{ authStore.user?.name || 'Pengguna Demo' }}
           </span>
@@ -95,7 +107,7 @@ async function handleLogout() {
         </div>
       </div>
 
-      <div class="mx-auto max-w-7xl px-4 sm:px-6 border-t border-(--border)/60">
+      <div v-if="showTabs" class="mx-auto max-w-7xl px-4 sm:px-6 border-t border-(--border)/60">
         <UiTabs
           :model-value="activeTab"
           :tabs="tabs"
