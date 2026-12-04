@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { ArrowRight, FileArchive, Upload } from 'lucide-vue-next';
 import { UiButton, UiDrawer, UiDropzone, UiInput } from '@/components/ui';
 import { bumpMinorVersion } from '@/utils/deploymentHelpers';
-import { buildLaravelTemplateZip } from '@/utils/zipTemplateBuilder';
+import { buildStackTemplateZip } from '@/utils/zipTemplateBuilder';
 
 const props = defineProps({
   open: {
@@ -60,7 +60,10 @@ function handleUseSampleArchive() {
   if (!props.deployment) return;
   errorMessage.value = '';
   const targetVer = versionTag.value.trim() || nextVersion.value;
-  const archive = buildLaravelTemplateZip(props.deployment.name);
+  const archive = buildStackTemplateZip(
+    props.deployment.stack_slug || 'laravel',
+    props.deployment.name,
+  );
   const file = new File([archive.bytes], archive.fileName, { type: 'application/zip' });
   rawFile.value = file;
   selectedFile.value = {

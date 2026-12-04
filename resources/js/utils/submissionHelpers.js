@@ -44,7 +44,13 @@ export function isDatabaseStackByDefault(stackSlug) {
 }
 
 export function getDefaultEnvKeysForStack(stackSlug) {
-  if (!isDatabaseStackByDefault(stackSlug)) {
+  const normalized = String(stackSlug ?? '').toLowerCase();
+
+  if (/static|html/.test(normalized)) {
+    return [];
+  }
+
+  if (/vite|react|vue|spa/.test(normalized)) {
     return [
       {
         key: 'VITE_API_URL',
@@ -54,6 +60,74 @@ export function getDefaultEnvKeysForStack(stackSlug) {
         defaultValue: '',
         placeholder: 'https://api.domain.com',
         hint: 'Opsional. Endpoint API backend jika aplikasi frontend memanggil API.',
+      },
+    ];
+  }
+
+  if (/node/.test(normalized)) {
+    return [
+      {
+        key: 'PORT',
+        category: 'app',
+        required: true,
+        isSecret: false,
+        defaultValue: '3000',
+        placeholder: '3000',
+        hint: 'Port HTTP yang didengarkan oleh server Node.js.',
+      },
+      {
+        key: 'NODE_ENV',
+        category: 'app',
+        required: true,
+        isSecret: false,
+        defaultValue: 'production',
+        placeholder: 'production',
+        hint: 'Mode runtime Node.js (gunakan production saat deploy).',
+      },
+      {
+        key: 'DB_HOST',
+        category: 'database',
+        required: true,
+        isSecret: false,
+        defaultValue: '127.0.0.1',
+        placeholder: '127.0.0.1',
+        hint: 'Alamat server database aplikasi Node.js Anda.',
+      },
+      {
+        key: 'DB_PORT',
+        category: 'database',
+        required: true,
+        isSecret: false,
+        defaultValue: '3306',
+        placeholder: '3306',
+        hint: 'Port koneksi database (3306 untuk MySQL, 5432 untuk PostgreSQL).',
+      },
+      {
+        key: 'DB_DATABASE',
+        category: 'database',
+        required: true,
+        isSecret: false,
+        defaultValue: '',
+        placeholder: 'Contoh: db_api_node',
+        hint: 'Nama database yang digunakan layanan Node.js.',
+      },
+      {
+        key: 'DB_USERNAME',
+        category: 'database',
+        required: true,
+        isSecret: false,
+        defaultValue: '',
+        placeholder: 'Contoh: root atau app_user',
+        hint: 'Nama pengguna database.',
+      },
+      {
+        key: 'DB_PASSWORD',
+        category: 'database',
+        required: false,
+        isSecret: true,
+        defaultValue: '',
+        placeholder: 'Kosongkan jika database tidak memakai password',
+        hint: 'Opsional. Boleh dikosongkan untuk database lokal tanpa sandi.',
       },
     ];
   }

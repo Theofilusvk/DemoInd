@@ -13,10 +13,18 @@ import {
 } from 'lucide-vue-next';
 import { UiBadge, UiButton, UiCard, UiFileTree } from '@/components/ui';
 import { groupValidationRules, slugifyAppName } from '@/utils/submissionHelpers';
-import { buildLaravelTemplateZip } from '@/utils/zipTemplateBuilder';
+import { buildStackTemplateZip } from '@/utils/zipTemplateBuilder';
 
 const props = defineProps({
   appName: {
+    type: String,
+    default: '',
+  },
+  stackSlug: {
+    type: String,
+    default: 'laravel',
+  },
+  stackName: {
     type: String,
     default: '',
   },
@@ -36,11 +44,14 @@ const props = defineProps({
 
 const emit = defineEmits(['prev', 'next', 'downloaded']);
 
-const rootLabel = computed(() => `${slugifyAppName(props.appName) || 'proyek-laravel'}/`);
+const rootLabel = computed(() => `${slugifyAppName(props.appName) || `proyek-${props.stackSlug || 'app'}`}/`);
 const groupedRules = computed(() => groupValidationRules(props.validationRules));
 
 function handleDownloadTemplate() {
-  const { fileName, bytes } = buildLaravelTemplateZip(props.appName || 'proyek-laravel');
+  const { fileName, bytes } = buildStackTemplateZip(
+    props.stackSlug || 'laravel',
+    props.appName || `proyek-${props.stackSlug || 'app'}`,
+  );
   const blob = new Blob([bytes], { type: 'application/zip' });
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -60,7 +71,7 @@ function handleDownloadTemplate() {
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-(--border) pb-4">
         <div class="space-y-1">
           <h2 class="text-base font-semibold text-(--ink-900)">
-            Langkah 3: Susunan folder Laravel
+            Langkah 3: Susunan folder {{ stackName || stackSlug || 'Proyek' }}
           </h2>
           <p class="text-sm text-(--ink-500)">
             Pastikan struktur proyek Anda sesuai panduan berikut sebelum dikompres menjadi arsip <code class="font-mono text-xs text-(--ink-900)">.zip</code>.
@@ -120,7 +131,10 @@ function handleDownloadTemplate() {
           </div>
 
           <!-- Folder wajib -->
-          <div class="rounded-md border border-(--border) bg-(--card) p-4 space-y-2.5">
+          <div
+            v-if="groupedRules.requiredDirs.length > 0"
+            class="rounded-md border border-(--border) bg-(--card) p-4 space-y-2.5"
+          >
             <div class="flex items-center gap-2 text-xs font-semibold text-(--ink-900)">
               <FolderCheck class="h-4 w-4 text-(--status-success-text)" aria-hidden="true" />
               <span>Folder wajib ({{ groupedRules.requiredDirs.length }})</span>

@@ -414,6 +414,8 @@ async function handleDeploy() {
     <StepFolderGuide
       v-else-if="wizardStore.currentStep === 3"
       :app-name="wizardStore.appName"
+      :stack-slug="wizardStore.selectedStackSlug"
+      :stack-name="chosenStack?.name || ''"
       :folder-guides="folderGuides"
       :validation-rules="validationRules"
       :loading="loadingReference"

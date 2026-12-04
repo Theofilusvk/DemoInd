@@ -169,37 +169,150 @@ function buildLaravelEntries(slug) {
   ];
 }
 
+function buildStaticHtmlEntries(slug) {
+  const root = `${slug}/`;
+
+  return [
+    { path: `${root}css/` },
+    { path: `${root}css/style.css`, content: "body { font-family: system-ui, sans-serif; margin: 2rem; }\n" },
+    { path: `${root}js/` },
+    { path: `${root}js/app.js`, content: "console.log('Static site ready');\n" },
+    { path: `${root}assets/` },
+    { path: `${root}assets/.gitkeep`, content: '' },
+    {
+      path: `${root}index.html`,
+      content: `<!doctype html>\n<html lang="id">\n<head><meta charset="utf-8"><title>${slug}</title><link rel="stylesheet" href="css/style.css"></head>\n<body><h1>${slug}</h1><script src="js/app.js"></script></body>\n</html>\n`,
+    },
+  ];
+}
+
+function buildNodeJsEntries(slug) {
+  const root = `${slug}/`;
+
+  return [
+    { path: `${root}src/` },
+    {
+      path: `${root}src/index.js`,
+      content: "const port = process.env.PORT || 3000;\nconsole.log(`Server listening on ${port}`);\n",
+    },
+    {
+      path: `${root}package.json`,
+      content: JSON.stringify(
+        {
+          name: slug,
+          version: '1.0.0',
+          scripts: { start: 'node src/index.js' },
+          dependencies: { express: '^4.19.0' },
+        },
+        null,
+        2,
+      ),
+    },
+    { path: `${root}.env.example`, content: "PORT=3000\nNODE_ENV=production\n" },
+  ];
+}
+
+function buildViteSpaEntries(slug, framework) {
+  const root = `${slug}/`;
+  const isReact = framework === 'react';
+
+  return [
+    { path: `${root}src/` },
+    {
+      path: `${root}src/${isReact ? 'main.jsx' : 'main.js'}`,
+      content: isReact
+        ? "console.log('React Vite entry');\n"
+        : "console.log('Vue Vite entry');\n",
+    },
+    { path: `${root}public/` },
+    { path: `${root}public/.gitkeep`, content: '' },
+    {
+      path: `${root}index.html`,
+      content: `<!doctype html>\n<html lang="id">\n<head><meta charset="utf-8"><title>${slug}</title></head>\n<body><div id="app"></div><script type="module" src="/src/${isReact ? 'main.jsx' : 'main.js'}"></script></body>\n</html>\n`,
+    },
+    {
+      path: `${root}package.json`,
+      content: JSON.stringify(
+        {
+          name: slug,
+          private: true,
+          scripts: { dev: 'vite', build: 'vite build' },
+          dependencies: isReact ? { react: '^18.3.0', 'react-dom': '^18.3.0' } : { vue: '^3.5.0' },
+          devDependencies: { vite: '^5.4.0' },
+        },
+        null,
+        2,
+      ),
+    },
+    { path: `${root}vite.config.js`, content: "export default {};\n" },
+  ];
+}
+
+function getEntriesByStack(stackSlug, slug) {
+  if (stackSlug === 'static-html') return buildStaticHtmlEntries(slug);
+  if (stackSlug === 'nodejs') return buildNodeJsEntries(slug);
+  if (stackSlug === 'vue') return buildViteSpaEntries(slug, 'vue');
+  if (stackSlug === 'react') return buildViteSpaEntries(slug, 'react');
+  return buildLaravelEntries(slug);
+}
+
 /**
- * Menghasilkan template struktur folder Laravel siap pakai dalam format .zip.
- * @param {string} [appName='proyek-laravel']
+ * Menghasilkan template struktur folder siap pakai (.zip) sesuai stack yang dipilih.
+ * @param {string} [stackSlug='laravel']
+ * @param {string} [appName='proyek-demoind']
  * @returns {{ fileName: string, bytes: Uint8Array }}
  */
-export function buildLaravelTemplateZip(appName = 'proyek-laravel') {
-  const slug = slugifyAppName(appName) || 'proyek-laravel';
+export function buildStackTemplateZip(stackSlug = 'laravel', appName = 'proyek-demoind') {
+  const slug = slugifyAppName(appName) || `proyek-${stackSlug || 'app'}`;
 
   return {
-    fileName: `template-laravel-${slug}.zip`,
-    bytes: buildZipArchive(buildLaravelEntries(slug)),
+    fileName: `template-${stackSlug}-${slug}.zip`,
+    bytes: buildZipArchive(getEntriesByStack(stackSlug, slug)),
   };
 }
 
 /**
- * Menghasilkan contoh arsip Laravel gagal (.env & vendor/ ikut terkompres) untuk uji validasi.
- * @param {string} [appName='proyek-laravel']
+ * Menghasilkan contoh arsip gagal untuk uji validator backend sesuai stack.
+ * @param {string} [stackSlug='laravel']
+ * @param {string} [appName='proyek-demoind']
  * @returns {{ fileName: string, bytes: Uint8Array }}
  */
-export function buildLaravelInvalidSampleZip(appName = 'proyek-laravel') {
-  const slug = slugifyAppName(appName) || 'proyek-laravel';
+export function buildStackInvalidSampleZip(stackSlug = 'laravel', appName = 'proyek-demoind') {
+  const slug = slugifyAppName(appName) || `proyek-${stackSlug || 'app'}`;
   const root = `${slug}/`;
-  const entries = [
-    ...buildLaravelEntries(slug),
-    { path: `${root}.env`, content: 'APP_KEY=secret\n' },
-    { path: `${root}vendor/` },
-    { path: `${root}vendor/.gitkeep`, content: '' },
-  ];
+  let entries = getEntriesByStack(stackSlug, slug);
+
+  if (stackSlug === 'static-html') {
+    entries = [
+      ...entries.filter((item) => item.path !== `${root}index.html`),
+      { path: `${root}.env`, content: 'SECRET=oops\n' },
+    ];
+  } else if (stackSlug === 'nodejs' || stackSlug === 'vue' || stackSlug === 'react') {
+    entries = [
+      ...entries,
+      { path: `${root}.env`, content: 'SECRET=oops\n' },
+      { path: `${root}node_modules/` },
+      { path: `${root}node_modules/.gitkeep`, content: '' },
+    ];
+  } else {
+    entries = [
+      ...entries,
+      { path: `${root}.env`, content: 'APP_KEY=secret\n' },
+      { path: `${root}vendor/` },
+      { path: `${root}vendor/.gitkeep`, content: '' },
+    ];
+  }
 
   return {
-    fileName: `sample-invalid-${slug}.zip`,
+    fileName: `sample-invalid-${stackSlug}-${slug}.zip`,
     bytes: buildZipArchive(entries),
   };
+}
+
+export function buildLaravelTemplateZip(appName = 'proyek-laravel') {
+  return buildStackTemplateZip('laravel', appName);
+}
+
+export function buildLaravelInvalidSampleZip(appName = 'proyek-laravel') {
+  return buildStackInvalidSampleZip('laravel', appName);
 }

@@ -66,9 +66,11 @@ class DeployScriptGenerator
             : "APP_NAME=\"{$app->name}\"";
 
         $hasDb = $this->hasDatabaseConfig($app);
-        $dbMigrateBlock = $hasDb
-            ? "echo '==> Menjalankan migrasi database...'\nphp artisan migrate --force"
-            : "echo '==> Melewati migrasi (aplikasi tanpa database)'";
+        $dbMigrateBlock = match (true) {
+            ! $hasDb => "echo '==> Melewati migrasi (aplikasi tanpa database)'",
+            $slug === 'nodejs' => "echo '==> Database terkonfigurasi: jalankan migrasi ORM bila ada (misal npx prisma migrate deploy)'",
+            default => "echo '==> Menjalankan migrasi database...'\nphp artisan migrate --force",
+        };
 
         $replacements = [
             '{{APP_NAME}}' => $app->name,
@@ -120,9 +122,28 @@ class DeployScriptGenerator
         string $appUrl,
     ): array {
         $isStatic = in_array($slug, ['react', 'vue', 'static-html', 'static-vite'], true);
-        $prerequisites = $isStatic
-            ? ['Ubuntu 22.04+ / Debian VPS dengan akses sudo', 'Nginx web server terpasang', 'Node.js 20+ (untuk stack React/Vue)']
-            : ['Ubuntu 22.04+ VPS dengan akses sudo', 'Nginx + PHP 8.3 FPM + Composer 2', $hasDb ? 'MySQL / MariaDB server berjalan & database sudah dibuat' : 'Tanpa database (mode non-DB aktif)'];
+        $isNode = $slug === 'nodejs';
+
+        if ($isNode) {
+            $prerequisites = [
+                'Ubuntu 22.04+ VPS dengan akses sudo',
+                'Node.js 20 LTS, npm, dan PM2 terpasang (npm i -g pm2)',
+                'Nginx reverse proxy menuju port Node.js (default 3000)',
+                $hasDb ? 'MySQL / PostgreSQL server berjalan & database sudah dibuat' : 'Tanpa database (mode non-DB aktif)',
+            ];
+        } elseif ($isStatic) {
+            $prerequisites = [
+                'Ubuntu 22.04+ / Debian VPS dengan akses sudo',
+                'Nginx web server terpasang',
+                $slug === 'static-html' ? 'Tanpa build step (HTML/CSS/JS murni)' : 'Node.js 20+ untuk menjalankan npm run build',
+            ];
+        } else {
+            $prerequisites = [
+                'Ubuntu 22.04+ VPS dengan akses sudo',
+                'Nginx + PHP 8.3 FPM + Composer 2',
+                $hasDb ? 'MySQL / MariaDB server berjalan & database sudah dibuat' : 'Tanpa database (mode non-DB aktif)',
+            ];
+        }
 
         $steps = [
             [
@@ -140,7 +161,7 @@ class DeployScriptGenerator
         if ($hasDb && ! $isStatic) {
             $steps[] = [
                 'title' => 'Pastikan skema database tersedia',
-                'command' => "mysql -u root -p -e \"CREATE DATABASE IF NOT EXISTS " . $this->dbName($app) . ";\"",
+                'command' => 'mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS ' . $this->dbName($app) . ';"',
                 'note' => 'Lewati jika database sudah dibuat di server.',
             ];
         }
@@ -148,16 +169,26 @@ class DeployScriptGenerator
         $steps[] = [
             'title' => 'Jalankan skrip deploy otomatis',
             'command' => "cd /var/www/{$app->slug} && chmod +x {$scriptName} && ./{$scriptName}",
-            'note' => 'Skrip menulis file .env, menginstall dependensi production, dan menyiapkan aplikasi.',
+            'note' => $isNode
+                ? 'Skrip menulis file .env, memasang paket npm production, dan menjalankan proses Node via PM2.'
+                : 'Skrip menyiapkan file .env / build dan mengoptimalkan aplikasi siap saji.',
         ];
 
-        $webRoot = $slug === 'laravel' ? "/var/www/{$app->slug}/public" : "/var/www/{$app->slug}";
         $domain = parse_url($appUrl, PHP_URL_HOST) ?: "{$app->slug}.domain.com";
-        $steps[] = [
-            'title' => 'Arahkan Nginx & aktifkan HTTPS',
-            'command' => "sudo certbot --nginx -d {$domain} # root nginx: {$webRoot}",
-            'note' => "Pastikan root VirtualHost Nginx mengarah ke {$webRoot}.",
-        ];
+        if ($isNode) {
+            $steps[] = [
+                'title' => 'Konfigurasi Nginx reverse proxy & HTTPS',
+                'command' => "sudo certbot --nginx -d {$domain} # proxy_pass http://127.0.0.1:3000;",
+                'note' => 'Arahkan location / pada VirtualHost Nginx ke http://127.0.0.1:3000 (atau sesuai nilai PORT di .env).',
+            ];
+        } else {
+            $webRoot = $slug === 'laravel' ? "/var/www/{$app->slug}/public" : "/var/www/{$app->slug}";
+            $steps[] = [
+                'title' => 'Arahkan Nginx & aktifkan HTTPS',
+                'command' => "sudo certbot --nginx -d {$domain} # root nginx: {$webRoot}",
+                'note' => "Pastikan root VirtualHost Nginx mengarah ke {$webRoot}.",
+            ];
+        }
 
         return [
             'title' => 'Panduan Deploy VPS (Ubuntu + Nginx)',
@@ -175,9 +206,13 @@ class DeployScriptGenerator
         string $appUrl,
     ): array {
         $isStatic = in_array($slug, ['react', 'vue', 'static-html', 'static-vite'], true);
+        $isNode = $slug === 'nodejs';
+
         $prerequisites = [
             'Akun cPanel / DirectAdmin dengan akses File Manager',
-            $isStatic ? 'Build lokal terlebih dahulu (npm run build) jika memakai React/Vue' : 'PHP 8.2/8.3 aktif di Select PHP Version cPanel',
+            $isNode
+                ? 'Fitur Setup Node.js App aktif pada cPanel'
+                : ($isStatic ? 'Build lokal terlebih dahulu (npm run build) jika memakai React/Vue' : 'PHP 8.2/8.3 aktif di Select PHP Version cPanel'),
         ];
         if ($hasDb) {
             $prerequisites[] = 'Database MySQL & user dibuat lewat menu MySQL Database Wizard';
@@ -186,12 +221,18 @@ class DeployScriptGenerator
         $steps = [
             [
                 'title' => "Upload & ekstrak arsip ({$verTag}) di File Manager",
-                'command' => "apps/{$app->slug}/ (atau public_html untuk static/SPA)",
+                'command' => $isStatic ? 'public_html/' : "apps/{$app->slug}/",
                 'note' => 'Buka File Manager cPanel, upload file .zip, lalu klik Extract.',
             ],
         ];
 
-        if (! $isStatic) {
+        if ($isNode) {
+            $steps[] = [
+                'title' => 'Buat aplikasi di menu Setup Node.js App',
+                'command' => "Application root: apps/{$app->slug} · Startup file: src/index.js",
+                'note' => 'Pilih Node.js 20, isi environment variables dari .env, lalu klik Run NPM Install & Start App.',
+            ];
+        } elseif (! $isStatic) {
             $steps[] = [
                 'title' => 'Jalankan composer install / skrip deploy',
                 'command' => "chmod +x {$scriptName} && ./{$scriptName}",
@@ -206,15 +247,15 @@ class DeployScriptGenerator
             $steps[] = [
                 'title' => 'Pastikan index.html berada di root domain',
                 'command' => "Document Root -> /home/USER/public_html ({$appUrl})",
-                'note' => 'Untuk SPA (React/Vue), tambahkan aturan rewrite fallback ke index.html pada .htaccess.',
+                'note' => 'Untuk SPA (React/Vue), upload isi folder dist/ setelah npm run build dan tambahkan fallback rewrite ke index.html di .htaccess.',
             ];
         }
 
         if ($hasDb && ! $isStatic) {
             $steps[] = [
-                'title' => 'Sinkronkan kredensial database & migrasi',
-                'command' => 'php artisan migrate --force',
-                'note' => 'Cocokkan nilai DB_DATABASE, DB_USERNAME, DB_PASSWORD pada file .env dengan user dari MySQL Database Wizard.',
+                'title' => 'Sinkronkan kredensial database',
+                'command' => $isNode ? 'Sesuaikan DB_* di Setup Node.js App' : 'php artisan migrate --force',
+                'note' => 'Cocokkan nilai DB_DATABASE, DB_USERNAME, DB_PASSWORD dengan user dari MySQL Database Wizard.',
             ];
         }
 

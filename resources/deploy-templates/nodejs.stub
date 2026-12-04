@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# DemoInd Auto-Generated Deploy Script (Node.js / Express)
+# Aplikasi : {{APP_NAME}} ({{APP_SLUG}})
+# Versi    : {{VERSION}}
+# Target   : {{TARGET}}
+# URL      : {{APP_URL}}
+# Dibuat   : {{GENERATED_AT}}
+
+DEPLOY_DIR="${DEPLOY_DIR:-{{DEPLOY_DIR}}}"
+
+echo "==> [1/5] Memastikan direktori rilis tersedia: $DEPLOY_DIR"
+mkdir -p "$DEPLOY_DIR"
+cd "$DEPLOY_DIR"
+
+echo "==> [2/5] Memasang dependensi Node.js production..."
+npm ci --omit=dev
+
+echo "==> [3/5] Menulis file .env..."
+cat <<'DEMOIN_ENV' > .env
+{{ENV_BLOCK}}
+DEMOIN_ENV
+
+echo "==> [4/5] Menyiapkan database..."
+{{DB_MIGRATE_BLOCK}}
+
+echo "==> [5/5] Menjalankan / memuat ulang proses Node.js dengan PM2..."
+if command -v pm2 >/dev/null 2>&1; then
+  pm2 describe "{{APP_SLUG}}" >/dev/null 2>&1 && pm2 restart "{{APP_SLUG}}" || pm2 start npm --name "{{APP_SLUG}}" -- start
+  pm2 save || true
+else
+  echo "PM2 belum terpasang; jalankan manual: NODE_ENV=production npm start"
+fi
+
+if command -v nginx >/dev/null 2>&1; then
+  sudo nginx -t && sudo systemctl reload nginx
+fi
+
+echo "==> Selesai! {{APP_NAME}} ({{VERSION}}) siap diakses di {{APP_URL}}"

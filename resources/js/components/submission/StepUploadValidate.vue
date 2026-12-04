@@ -13,8 +13,8 @@ import {
 import { UiBadge, UiButton, UiCard, UiDropzone } from '@/components/ui';
 import { formatValidationSummary } from '@/utils/submissionHelpers';
 import {
-  buildLaravelInvalidSampleZip,
-  buildLaravelTemplateZip,
+  buildStackInvalidSampleZip,
+  buildStackTemplateZip,
 } from '@/utils/zipTemplateBuilder';
 
 const props = defineProps({
@@ -75,6 +75,9 @@ function isFailedItem(status) {
   return status === 'failed' || status === 'error';
 }
 
+const SUPPORTED_SAMPLE_STACKS = new Set(['laravel', 'static-html', 'nodejs', 'vue', 'react']);
+const hasSampleArchive = computed(() => SUPPORTED_SAMPLE_STACKS.has(props.stackSlug));
+
 function handleFileSelect(file) {
   localError.value = '';
   emit('upload-file', file);
@@ -82,10 +85,11 @@ function handleFileSelect(file) {
 
 function handleUseSample(mode) {
   localError.value = '';
+  const slug = props.stackSlug || 'laravel';
   const archive =
     mode === 'fail'
-      ? buildLaravelInvalidSampleZip(props.appName || 'proyek-laravel')
-      : buildLaravelTemplateZip(props.appName || 'proyek-laravel');
+      ? buildStackInvalidSampleZip(slug, props.appName || `proyek-${slug}`)
+      : buildStackTemplateZip(slug, props.appName || `proyek-${slug}`);
 
   const file = new File([archive.bytes], archive.fileName, { type: 'application/zip' });
   emit('upload-file', file);
@@ -113,7 +117,7 @@ function handleReupload() {
         <p class="text-xs font-medium text-(--ink-700)">
           Unggah file <code class="font-mono text-(--ink-900)">.zip</code> lokal Anda:
         </p>
-        <div v-if="stackSlug === 'laravel'" class="flex flex-wrap items-center gap-2">
+        <div v-if="hasSampleArchive" class="flex flex-wrap items-center gap-2">
           <button
             type="button"
             :disabled="uploading"
@@ -131,7 +135,7 @@ function handleReupload() {
             @click="handleUseSample('fail')"
           >
             <FileArchive class="h-3.5 w-3.5 text-(--status-error-text)" aria-hidden="true" />
-            <span>Uji arsip gagal (.env)</span>
+            <span>Uji arsip gagal</span>
           </button>
         </div>
       </div>
