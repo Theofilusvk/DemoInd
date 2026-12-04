@@ -1,4 +1,9 @@
 export const DEPLOYMENT_STATUS_META = {
+  draft: {
+    label: 'draft',
+    variant: 'neutral',
+    description: 'Draft aplikasi tersimpan. Unggah versi dan konfigurasi env untuk deploy.',
+  },
   queued: {
     label: 'queued',
     variant: 'warning',
@@ -26,7 +31,7 @@ export const DEPLOYMENT_STATUS_META = {
   },
 };
 
-export const DEPLOYMENT_STATUS_ORDER = ['all', 'success', 'running', 'queued', 'failed', 'stopped'];
+export const DEPLOYMENT_STATUS_ORDER = ['all', 'draft', 'success', 'running', 'queued', 'failed', 'stopped'];
 
 export function getStatusMeta(status) {
   return DEPLOYMENT_STATUS_META[status] || DEPLOYMENT_STATUS_META.stopped;

@@ -4,14 +4,17 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Pencil,
   RotateCcw,
   Square,
   Terminal,
+  Trash2,
   Upload,
 } from 'lucide-vue-next';
 import { UiBadge, UiButton, UiDrawer } from '@/components/ui';
 import { canStopDeployment, getPreviousRollbackTarget } from '@/utils/deploymentHelpers';
 import DeploymentStatusBadge from './DeploymentStatusBadge.vue';
+import EnvironmentVarsPanel from './EnvironmentVarsPanel.vue';
 
 const props = defineProps({
   open: {
@@ -28,7 +31,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['close', 'upload', 'rollback', 'stop']);
+const emit = defineEmits(['close', 'upload', 'rollback', 'stop', 'edit', 'delete']);
 
 const copied = ref(false);
 
@@ -84,7 +87,7 @@ async function copyLogs() {
         </div>
 
         <p class="text-sm text-(--ink-700) leading-relaxed">
-          {{ deployment.description }}
+          {{ deployment.description || 'Belum ada deskripsi.' }}
         </p>
 
         <dl class="grid grid-cols-2 gap-px bg-(--border) border border-(--border) rounded-md overflow-hidden">
@@ -156,8 +159,31 @@ async function copyLogs() {
             <Square class="h-3 w-3" aria-hidden="true" />
             <span>Hentikan</span>
           </UiButton>
+
+          <UiButton
+            variant="outline"
+            size="sm"
+            :disabled="busy"
+            @click="emit('edit', deployment)"
+          >
+            <Pencil class="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Edit info</span>
+          </UiButton>
+
+          <UiButton
+            variant="danger"
+            size="sm"
+            :disabled="busy"
+            @click="emit('delete', deployment)"
+          >
+            <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Hapus</span>
+          </UiButton>
         </div>
       </section>
+
+      <!-- Environment variables -->
+      <EnvironmentVarsPanel :application-id="deployment.id" />
 
       <!-- Riwayat versi -->
       <section aria-labelledby="detail-versions-heading" class="space-y-3 border-t border-(--border) pt-5">
@@ -170,7 +196,14 @@ async function copyLogs() {
           </span>
         </div>
 
-        <ul class="divide-y divide-(--border) border border-(--border) rounded-md bg-(--card)">
+        <div
+          v-if="!deployment.versions?.length"
+          class="rounded-md border border-dashed border-(--border) bg-(--card) p-4 text-center text-xs text-(--ink-500)"
+        >
+          Belum ada riwayat versi rilis untuk aplikasi ini.
+        </div>
+
+        <ul v-else class="divide-y divide-(--border) border border-(--border) rounded-md bg-(--card)">
           <li
             v-for="ver in deployment.versions"
             :key="`${ver.version}-${ver.deployed_at}`"
@@ -237,6 +270,14 @@ async function copyLogs() {
           </div>
 
           <div
+            v-if="!deployment.logs?.length"
+            class="p-4 text-center font-mono text-xs text-(--terminal-muted)"
+          >
+            Belum ada log deployment tercatat.
+          </div>
+
+          <div
+            v-else
             role="log"
             aria-label="Log proses deployment"
             class="p-3.5 max-h-72 overflow-y-auto font-mono text-xs leading-6 space-y-1"

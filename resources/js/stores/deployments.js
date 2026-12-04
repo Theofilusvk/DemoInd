@@ -1,8 +1,10 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { api } from '@/services/api';
+import { applicationApi, extractApiError } from '@/services/applicationApi';
 import { useAuthStore } from '@/stores/auth';
 import { filterDeployments } from '@/utils/deploymentHelpers';
+
+const PENDING_PHASE_MESSAGE = 'Fitur ini akan terhubung ke backend pada fase FE-5/FE-6.';
 
 export const useDeploymentsStore = defineStore('deployments', () => {
   const items = ref([]);
@@ -25,6 +27,7 @@ export const useDeploymentsStore = defineStore('deployments', () => {
   const statusCounts = computed(() => {
     const counts = {
       all: items.value.length,
+      draft: 0,
       success: 0,
       running: 0,
       queued: 0,
@@ -40,7 +43,7 @@ export const useDeploymentsStore = defineStore('deployments', () => {
   });
 
   function currentUserId() {
-    return authStore.user?.id ?? 1;
+    return authStore.user?.id ?? null;
   }
 
   function replaceItem(updated) {
@@ -49,68 +52,79 @@ export const useDeploymentsStore = defineStore('deployments', () => {
 
   async function fetchDeployments(force = false) {
     const uid = currentUserId();
-    if (!force && loadedForUserId.value === uid && items.value.length > 0) {
+    if (!uid) return;
+    if (!force && loadedForUserId.value === uid) {
       return;
     }
 
     loading.value = true;
     error.value = '';
     try {
-      items.value = await api.getDeployments(uid);
+      items.value = await applicationApi.list();
       loadedForUserId.value = uid;
-    } catch {
-      error.value = 'Gagal memuat daftar deployment. Coba muat ulang beberapa saat lagi.';
+    } catch (err) {
+      error.value = extractApiError(err, 'Gagal memuat daftar aplikasi. Coba muat ulang beberapa saat lagi.');
     } finally {
       loading.value = false;
     }
   }
 
-  async function stopDeployment(id) {
-    actionLoadingId.value = id;
+  async function createApplication(payload) {
     try {
-      const result = await api.stopDeployment(id, currentUserId());
-      if (result.ok && result.deployment) {
-        replaceItem(result.deployment);
-      }
-      return result;
-    } finally {
-      actionLoadingId.value = null;
-    }
-  }
-
-  async function rollbackDeployment(id, targetVersion = null) {
-    actionLoadingId.value = id;
-    try {
-      const result = await api.rollbackDeployment(id, targetVersion, currentUserId());
-      if (result.ok && result.deployment) {
-        replaceItem(result.deployment);
-      }
-      return result;
-    } finally {
-      actionLoadingId.value = null;
-    }
-  }
-
-  async function uploadNewVersion(id, payload) {
-    actionLoadingId.value = id;
-    try {
-      const result = await api.uploadNewVersion(id, payload, currentUserId());
-      if (result.ok && result.deployment) {
-        replaceItem(result.deployment);
-      }
-      return result;
-    } finally {
-      actionLoadingId.value = null;
-    }
-  }
-
-  async function createDeployment(payload) {
-    const result = await api.createDeployment(payload, currentUserId());
-    if (result.ok && result.deployment) {
-      items.value = [result.deployment, ...items.value];
+      const application = await applicationApi.create(payload);
+      items.value = [application, ...items.value];
       loadedForUserId.value = currentUserId();
+      return { ok: true, application };
+    } catch (err) {
+      return {
+        ok: false,
+        message: extractApiError(err, 'Gagal menyimpan aplikasi baru.'),
+      };
     }
-    return result;
+  }
+
+  async function updateApplication(id, payload) {
+    actionLoadingId.value = id;
+    try {
+      const application = await applicationApi.update(id, payload);
+      replaceItem(application);
+      return { ok: true, application };
+    } catch (err) {
+      return {
+        ok: false,
+        message: extractApiError(err, 'Gagal memperbarui informasi aplikasi.'),
+      };
+    } finally {
+      actionLoadingId.value = null;
+    }
+  }
+
+  async function deleteApplication(id) {
+    actionLoadingId.value = id;
+    try {
+      await applicationApi.remove(id);
+      items.value = items.value.filter((item) => item.id !== id);
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        message: extractApiError(err, 'Gagal menghapus aplikasi.'),
+      };
+    } finally {
+      actionLoadingId.value = null;
+    }
+  }
+
+  async function stopDeployment() {
+    return { ok: false, message: PENDING_PHASE_MESSAGE };
+  }
+
+  async function rollbackDeployment() {
+    return { ok: false, message: PENDING_PHASE_MESSAGE };
+  }
+
+  async function uploadNewVersion() {
+    return { ok: false, message: PENDING_PHASE_MESSAGE };
   }
 
   function resetFilters() {
@@ -121,6 +135,7 @@ export const useDeploymentsStore = defineStore('deployments', () => {
   function resetState() {
     items.value = [];
     loadedForUserId.value = null;
+    error.value = '';
     resetFilters();
   }
 
@@ -134,10 +149,12 @@ export const useDeploymentsStore = defineStore('deployments', () => {
     filteredItems,
     statusCounts,
     fetchDeployments,
+    createApplication,
+    updateApplication,
+    deleteApplication,
     stopDeployment,
     rollbackDeployment,
     uploadNewVersion,
-    createDeployment,
     resetFilters,
     resetState,
   };

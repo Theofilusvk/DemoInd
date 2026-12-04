@@ -30,6 +30,7 @@ const emit = defineEmits([
 
 const STATUS_LABELS = {
   all: 'Semua',
+  draft: 'draft',
   success: 'success',
   running: 'running',
   queued: 'queued',

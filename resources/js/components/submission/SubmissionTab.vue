@@ -3,11 +3,12 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { AlertCircle, RefreshCw, RotateCcw } from 'lucide-vue-next';
 import { UiButton, UiStepper } from '@/components/ui';
 import { api } from '@/services/api';
+import { applicationApi } from '@/services/applicationApi';
 import { stackApi } from '@/services/stackApi';
 import { useDeploymentsStore } from '@/stores/deployments';
 import { useToastStore } from '@/stores/toast';
 import { useWizardStore } from '@/stores/wizard';
-import { DEPLOY_PIPELINE_STEPS, SUBMISSION_STEPS } from '@/utils/submissionHelpers';
+import { DEPLOY_PIPELINE_STEPS, slugifyAppName, SUBMISSION_STEPS } from '@/utils/submissionHelpers';
 import StepAppInfo from './StepAppInfo.vue';
 import StepEnvDeploy from './StepEnvDeploy.vue';
 import StepFolderGuide from './StepFolderGuide.vue';
@@ -88,10 +89,12 @@ function handleStepperSelect(stepNumber) {
   }
 }
 
+const isSecretEnvKey = (key) => /(PASSWORD|SECRET|KEY|TOKEN)/i.test(key);
+
 function handleTemplateDownloaded(fileName) {
   toastStore.push({
     title: 'Template folder berhasil diunduh',
-    description: `Berkas ${fileName} siap diekstrak sebagai panduan struktur proyek Laravel Anda.`,
+    description: `Berkas ${fileName} siap diekstrak sebagai panduan struktur proyek Anda.`,
     variant: 'success',
   });
 }
@@ -107,45 +110,80 @@ function handleResetDraft() {
 
 async function handleDeploy() {
   if (wizardStore.deploying) return;
+
+  const chosenStack = stacks.value.find((s) => s.slug === wizardStore.selectedStackSlug);
+  if (!chosenStack) {
+    toastStore.push({
+      title: 'Stack tidak ditemukan',
+      description: 'Pilih ulang stack runtime pada Langkah 2 sebelum menyimpan aplikasi.',
+      variant: 'error',
+    });
+    return;
+  }
+
   wizardStore.deploying = true;
   wizardStore.deployStageIndex = 0;
 
   try {
     for (let i = 0; i < DEPLOY_PIPELINE_STEPS.length; i += 1) {
       wizardStore.deployStageIndex = i;
-      await new Promise((resolve) => setTimeout(resolve, 260));
+      await new Promise((resolve) => setTimeout(resolve, 200));
     }
 
     wizardStore.deployStageIndex = DEPLOY_PIPELINE_STEPS.length;
-    await new Promise((resolve) => setTimeout(resolve, 220));
 
-    const created = await deploymentsStore.createDeployment({
-      name: wizardStore.appName,
-      description: wizardStore.appDescription,
-      stack: 'Laravel',
-      fileName: wizardStore.uploadedFile?.name || 'proyek-laravel.zip',
+    const appName = wizardStore.appName.trim();
+    const created = await deploymentsStore.createApplication({
+      stack_id: chosenStack.id,
+      name: appName,
+      description: wizardStore.appDescription.trim() || null,
+      subdomain: slugifyAppName(appName) || null,
     });
 
-    if (created.ok && created.deployment) {
-      const deployedApp = created.deployment;
-      wizardStore.reset();
+    if (!created.ok || !created.application) {
       toastStore.push({
-        title: `${deployedApp.name} berhasil online`,
-        description: `Versi ${deployedApp.active_version} aktif di ${deployedApp.url.replace(/^https?:\/\//, '')}.`,
-        variant: 'success',
-      });
-      emit('deployed', deployedApp);
-    } else {
-      toastStore.push({
-        title: 'Deployment gagal diproses',
-        description: 'Silakan coba jalankan ulang beberapa saat lagi.',
+        title: 'Gagal menyimpan aplikasi',
+        description: created.message || 'Periksa kembali nama atau subdomain aplikasi Anda.',
         variant: 'error',
       });
+      return;
     }
+
+    const app = created.application;
+    const envEntries = Object.entries(wizardStore.envValues || {}).filter(
+      ([key, value]) => /^[A-Z][A-Z0-9_]*$/i.test(key) && String(value ?? '').trim() !== '',
+    );
+
+    let savedEnvCount = 0;
+    let failedEnvCount = 0;
+    if (envEntries.length > 0) {
+      const results = await Promise.allSettled(
+        envEntries.map(([key, value]) =>
+          applicationApi.createEnvVar(app.id, {
+            key: key.toUpperCase(),
+            value: String(value),
+            is_secret: isSecretEnvKey(key),
+          }),
+        ),
+      );
+      savedEnvCount = results.filter((r) => r.status === 'fulfilled').length;
+      failedEnvCount = results.length - savedEnvCount;
+    }
+
+    wizardStore.reset();
+    toastStore.push({
+      title: `${app.name} berhasil disimpan`,
+      description:
+        failedEnvCount > 0
+          ? `${savedEnvCount} env var tersimpan, ${failedEnvCount} gagal. Cek detail aplikasi untuk melengkapi.`
+          : `Aplikasi (${chosenStack.name}) dengan ${savedEnvCount} env var siap di ${app.url.replace(/^https?:\/\//, '')}.`,
+      variant: failedEnvCount > 0 ? 'warning' : 'success',
+    });
+    emit('deployed', app);
   } catch {
     toastStore.push({
       title: 'Terjadi gangguan jaringan',
-      description: 'Proses deployment terhenti sebelum selesai. Coba tekan Simpan dan deploy kembali.',
+      description: 'Proses penyimpanan terhenti sebelum selesai. Coba tekan Simpan dan deploy kembali.',
       variant: 'error',
     });
   } finally {
@@ -163,7 +201,7 @@ async function handleDeploy() {
           Submission Aplikasi Baru
         </h1>
         <p class="text-sm text-(--ink-500)">
-          Ikuti 5 langkah terpandu dari penyiapan struktur folder hingga aplikasi Laravel Anda tayang.
+          Ikuti 5 langkah terpandu dari penyiapan struktur folder hingga aplikasi Anda siap di-deploy.
         </p>
       </div>
 

@@ -1,7 +1,8 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { AlertCircle, RefreshCw } from 'lucide-vue-next';
 import { UiButton } from '@/components/ui';
+import { stackApi } from '@/services/stackApi';
 import { useDeploymentsStore } from '@/stores/deployments';
 import { useToastStore } from '@/stores/toast';
 import { getPreviousRollbackTarget } from '@/utils/deploymentHelpers';
@@ -9,6 +10,7 @@ import ActionConfirmDialog from './ActionConfirmDialog.vue';
 import DeploymentDetailDrawer from './DeploymentDetailDrawer.vue';
 import DeploymentTable from './DeploymentTable.vue';
 import DeploymentToolbar from './DeploymentToolbar.vue';
+import EditApplicationDrawer from './EditApplicationDrawer.vue';
 import UploadVersionDrawer from './UploadVersionDrawer.vue';
 
 const emit = defineEmits(['go-submission']);
@@ -16,13 +18,23 @@ const emit = defineEmits(['go-submission']);
 const deploymentsStore = useDeploymentsStore();
 const toastStore = useToastStore();
 
+const stacks = ref([]);
 const detailId = ref(null);
 const uploadId = ref(null);
+const editId = ref(null);
 const confirmState = ref({
   open: false,
-  action: null, // 'rollback' | 'stop'
+  action: null, // 'rollback' | 'stop' | 'delete'
   deployment: null,
   targetVersion: null,
+});
+
+onMounted(async () => {
+  try {
+    stacks.value = await stackApi.list();
+  } catch {
+    stacks.value = [];
+  }
 });
 
 const selectedDetail = computed(() =>
@@ -33,10 +45,22 @@ const selectedUpload = computed(() =>
   deploymentsStore.items.find((item) => item.id === uploadId.value) || null,
 );
 
+const selectedEdit = computed(() =>
+  deploymentsStore.items.find((item) => item.id === editId.value) || null,
+);
+
 const confirmMeta = computed(() => {
   const { action, deployment, targetVersion } = confirmState.value;
   if (!deployment) {
     return { title: '', description: '', confirmLabel: 'Lanjutkan', confirmVariant: 'primary' };
+  }
+  if (action === 'delete') {
+    return {
+      title: `Hapus aplikasi ${deployment.name}?`,
+      description: `Aplikasi ${deployment.name} beserta seluruh environment variables terkait akan dihapus permanen dari akun Anda.`,
+      confirmLabel: 'Ya, hapus aplikasi',
+      confirmVariant: 'danger',
+    };
   }
   if (action === 'stop') {
     return {
@@ -62,6 +86,19 @@ function openUpload(row) {
   uploadId.value = row.id;
 }
 
+function openEdit(row) {
+  editId.value = row.id;
+}
+
+function handleEdited(updatedApp) {
+  editId.value = null;
+  toastStore.push({
+    title: `Aplikasi ${updatedApp.name} diperbarui`,
+    description: 'Perubahan informasi aplikasi berhasil disimpan.',
+    variant: 'success',
+  });
+}
+
 function requestRollback(payload) {
   const deployment = payload.deployment || payload;
   const targetVersion = payload.version || getPreviousRollbackTarget(deployment)?.version;
@@ -84,6 +121,15 @@ function requestStop(deployment) {
   };
 }
 
+function requestDelete(deployment) {
+  confirmState.value = {
+    open: true,
+    action: 'delete',
+    deployment,
+    targetVersion: null,
+  };
+}
+
 function closeConfirm() {
   confirmState.value = {
     open: false,
@@ -96,6 +142,28 @@ function closeConfirm() {
 async function handleConfirmAction() {
   const { action, deployment, targetVersion } = confirmState.value;
   if (!deployment) return;
+
+  if (action === 'delete') {
+    const res = await deploymentsStore.deleteApplication(deployment.id);
+    closeConfirm();
+    if (res.ok) {
+      if (detailId.value === deployment.id) {
+        detailId.value = null;
+      }
+      toastStore.push({
+        title: `Aplikasi ${deployment.name} dihapus`,
+        description: 'Aplikasi dan environment variables terkait telah dihapus.',
+        variant: 'info',
+      });
+    } else {
+      toastStore.push({
+        title: 'Gagal menghapus aplikasi',
+        description: res.message || 'Silakan coba beberapa saat lagi.',
+        variant: 'error',
+      });
+    }
+    return;
+  }
 
   if (action === 'stop') {
     const res = await deploymentsStore.stopDeployment(deployment.id);
@@ -206,6 +274,16 @@ async function handleUploadVersion({ id, fileName, note }) {
       @upload="openUpload"
       @rollback="requestRollback"
       @stop="requestStop"
+      @edit="openEdit"
+      @delete="requestDelete"
+    />
+
+    <EditApplicationDrawer
+      :open="Boolean(selectedEdit)"
+      :application="selectedEdit"
+      :stacks="stacks"
+      @close="editId = null"
+      @saved="handleEdited"
     />
 
     <UploadVersionDrawer
