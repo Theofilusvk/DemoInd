@@ -19,8 +19,10 @@ const props = defineProps({
 
 const ICON_MAP = {
   success: CheckCircle2,
+  validated: CheckCircle2,
   running: PlayCircle,
   queued: Clock,
+  uploaded: Clock,
   failed: XCircle,
   stopped: PauseCircle,
 };

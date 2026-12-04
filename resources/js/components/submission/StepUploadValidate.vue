@@ -11,13 +11,20 @@ import {
   XCircle,
 } from 'lucide-vue-next';
 import { UiBadge, UiButton, UiCard, UiDropzone } from '@/components/ui';
-import { api } from '@/services/api';
-import { formatValidationSummary, slugifyAppName } from '@/utils/submissionHelpers';
+import { formatValidationSummary } from '@/utils/submissionHelpers';
+import {
+  buildLaravelInvalidSampleZip,
+  buildLaravelTemplateZip,
+} from '@/utils/zipTemplateBuilder';
 
 const props = defineProps({
   appName: {
     type: String,
     default: '',
+  },
+  stackSlug: {
+    type: String,
+    default: 'laravel',
   },
   uploadedFile: {
     type: Object,
@@ -27,66 +34,65 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  uploadedVersionId: {
+    type: [Number, String, null],
+    default: null,
+  },
+  uploadedVersionTag: {
+    type: String,
+    default: '',
+  },
+  uploading: {
+    type: Boolean,
+    default: false,
+  },
+  progress: {
+    type: Number,
+    default: 0,
+  },
+  uploadError: {
+    type: String,
+    default: '',
+  },
 });
 
 const emit = defineEmits([
-  'file-selected',
-  'validated',
+  'upload-file',
+  'revalidate',
   'reset-upload',
   'prev',
   'next',
 ]);
 
-const uploading = ref(false);
-const progress = ref(0);
-const dropzoneError = ref('');
+const localError = ref('');
 
+const dropzoneError = computed(() => localError.value || props.uploadError);
 const summaryText = computed(() =>
   props.validationResult ? formatValidationSummary(props.validationResult.summary) : '',
 );
 
-async function runUploadAndValidate(fileMeta, forceMode = 'auto') {
-  dropzoneError.value = '';
-  emit('file-selected', fileMeta);
-  uploading.value = true;
-  progress.value = 18;
-
-  try {
-    await new Promise((resolve) => setTimeout(resolve, 140));
-    progress.value = 54;
-
-    await new Promise((resolve) => setTimeout(resolve, 140));
-    progress.value = 88;
-
-    const result = await api.validateSubmissionArchive(fileMeta.name, {
-      forceMode,
-      appName: props.appName,
-    });
-
-    progress.value = 100;
-    emit('validated', result);
-  } catch {
-    progress.value = 0;
-    dropzoneError.value = 'Gagal memproses validasi arsip .zip. Periksa koneksi Anda lalu coba unggah kembali.';
-  } finally {
-    uploading.value = false;
-  }
+function isFailedItem(status) {
+  return status === 'failed' || status === 'error';
 }
 
 function handleFileSelect(file) {
-  runUploadAndValidate({ name: file.name, size: file.size }, 'auto');
+  localError.value = '';
+  emit('upload-file', file);
 }
 
 function handleUseSample(mode) {
-  const slug = slugifyAppName(props.appName) || 'proyek-laravel';
-  const fileName = mode === 'fail' ? `${slug}-dengan-env-gagal.zip` : `${slug}-siap-deploy.zip`;
-  const size = mode === 'fail' ? 8_420_000 : 4_180_000;
-  runUploadAndValidate({ name: fileName, size }, mode);
+  localError.value = '';
+  const archive =
+    mode === 'fail'
+      ? buildLaravelInvalidSampleZip(props.appName || 'proyek-laravel')
+      : buildLaravelTemplateZip(props.appName || 'proyek-laravel');
+
+  const file = new File([archive.bytes], archive.fileName, { type: 'application/zip' });
+  emit('upload-file', file);
 }
 
 function handleReupload() {
-  progress.value = 0;
-  dropzoneError.value = '';
+  localError.value = '';
   emit('reset-upload');
 }
 </script>
@@ -98,16 +104,16 @@ function handleReupload() {
         Langkah 4: Upload dan validasi arsip .zip
       </h2>
       <p class="text-sm text-(--ink-500)">
-        Unggah arsip proyek Laravel Anda. DemoInd akan memeriksa seluruh file wajib, folder inti, dan berkas sensitif sebelum proses deploy.
+        Unggah arsip proyek Anda ke server DemoInd untuk diekstrak dan diperiksa terhadap seluruh aturan stack.
       </p>
     </div>
 
     <div class="space-y-3">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <p class="text-xs font-medium text-(--ink-700)">
-          Unggah file <code class="font-mono text-(--ink-900)">.zip</code> lokal Anda atau jalankan simulasi arsip:
+          Unggah file <code class="font-mono text-(--ink-900)">.zip</code> lokal Anda:
         </p>
-        <div class="flex flex-wrap items-center gap-2">
+        <div v-if="stackSlug === 'laravel'" class="flex flex-wrap items-center gap-2">
           <button
             type="button"
             :disabled="uploading"
@@ -115,7 +121,7 @@ function handleReupload() {
             @click="handleUseSample('pass')"
           >
             <FileArchive class="h-3.5 w-3.5 text-(--status-success-text)" aria-hidden="true" />
-            <span>Simulasi arsip valid</span>
+            <span>Uji arsip valid (ZIP)</span>
           </button>
 
           <button
@@ -125,7 +131,7 @@ function handleReupload() {
             @click="handleUseSample('fail')"
           >
             <FileArchive class="h-3.5 w-3.5 text-(--status-error-text)" aria-hidden="true" />
-            <span>Simulasi arsip gagal (.env)</span>
+            <span>Uji arsip gagal (.env)</span>
           </button>
         </div>
       </div>
@@ -137,7 +143,7 @@ function handleReupload() {
         :error-message="dropzoneError"
         @select="handleFileSelect"
         @clear="handleReupload"
-        @error="(msg) => (dropzoneError = msg)"
+        @error="(msg) => (localError = msg)"
       />
     </div>
 
@@ -153,7 +159,7 @@ function handleReupload() {
           validationResult.passed ? 'bg-(--status-success-bg)/55' : 'bg-(--status-error-bg)/65',
         ]"
       >
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2.5 flex-wrap">
           <CheckCircle2
             v-if="validationResult.passed"
             class="h-4 w-4 text-(--status-success-text) shrink-0"
@@ -167,6 +173,9 @@ function handleReupload() {
           <p class="text-sm font-semibold text-(--ink-900)">
             {{ validationResult.passed ? 'Validasi struktur lulus' : 'Validasi menemukan masalah yang wajib diperbaiki' }}
           </p>
+          <UiBadge v-if="uploadedVersionTag" variant="neutral" mono>
+            {{ uploadedVersionTag }}
+          </UiBadge>
         </div>
 
         <span class="font-mono text-xs font-semibold text-(--ink-900) tabular-nums">
@@ -188,7 +197,7 @@ function handleReupload() {
                 aria-hidden="true"
               />
               <XCircle
-                v-else-if="item.status === 'error'"
+                v-else-if="isFailedItem(item.status)"
                 class="h-4 w-4 text-(--status-error-text) shrink-0 mt-0.5"
                 aria-hidden="true"
               />
@@ -199,7 +208,7 @@ function handleReupload() {
               />
 
               <div class="min-w-0 space-y-0.5">
-                <p class="font-mono text-xs font-semibold text-(--ink-900) break-words">
+                <p class="font-mono text-xs font-semibold text-(--ink-900) wrap-break-word">
                   {{ item.target }}
                 </p>
                 <p class="text-sm text-(--ink-700) leading-relaxed">
@@ -209,10 +218,10 @@ function handleReupload() {
             </div>
 
             <UiBadge
-              :variant="item.status === 'passed' ? 'success' : item.status === 'error' ? 'error' : 'warning'"
+              :variant="item.status === 'passed' ? 'success' : isFailedItem(item.status) ? 'error' : 'warning'"
               class="shrink-0"
             >
-              {{ item.status === 'passed' ? 'Lulus' : item.status === 'error' ? 'Gagal' : 'Peringatan' }}
+              {{ item.status === 'passed' ? 'Lulus' : isFailedItem(item.status) ? 'Gagal' : 'Peringatan' }}
             </UiBadge>
           </div>
 
@@ -236,21 +245,23 @@ function handleReupload() {
         <span>Kembali</span>
       </UiButton>
 
-      <div class="flex items-center gap-2.5">
+      <div class="flex flex-wrap items-center gap-2.5">
         <UiButton
-          v-if="validationResult && !validationResult.passed"
+          v-if="uploadedVersionId"
           variant="outline"
           size="md"
-          @click="handleReupload"
+          :disabled="uploading"
+          @click="emit('revalidate')"
         >
           <RefreshCw class="h-4 w-4" aria-hidden="true" />
-          <span>Upload ulang</span>
+          <span>Validasi ulang</span>
         </UiButton>
 
         <UiButton
-          v-else-if="validationResult && validationResult.passed"
-          variant="subtle"
+          v-if="validationResult"
+          :variant="validationResult.passed ? 'subtle' : 'outline'"
           size="md"
+          :disabled="uploading"
           @click="handleReupload"
         >
           <RefreshCw class="h-4 w-4" aria-hidden="true" />

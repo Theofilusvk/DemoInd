@@ -110,16 +110,10 @@ export function buildZipArchive(entries) {
   return concatUint8Arrays([...localParts, ...centralParts, eocd]);
 }
 
-/**
- * Menghasilkan template struktur folder Laravel siap pakai dalam format .zip.
- * @param {string} [appName='proyek-laravel']
- * @returns {{ fileName: string, bytes: Uint8Array }}
- */
-export function buildLaravelTemplateZip(appName = 'proyek-laravel') {
-  const slug = slugifyAppName(appName) || 'proyek-laravel';
+function buildLaravelEntries(slug) {
   const root = `${slug}/`;
 
-  const entries = [
+  return [
     { path: `${root}app/` },
     { path: `${root}app/.gitkeep`, content: '' },
     { path: `${root}bootstrap/` },
@@ -173,9 +167,39 @@ export function buildLaravelTemplateZip(appName = 'proyek-laravel') {
       ].join('\n'),
     },
   ];
+}
+
+/**
+ * Menghasilkan template struktur folder Laravel siap pakai dalam format .zip.
+ * @param {string} [appName='proyek-laravel']
+ * @returns {{ fileName: string, bytes: Uint8Array }}
+ */
+export function buildLaravelTemplateZip(appName = 'proyek-laravel') {
+  const slug = slugifyAppName(appName) || 'proyek-laravel';
 
   return {
     fileName: `template-laravel-${slug}.zip`,
+    bytes: buildZipArchive(buildLaravelEntries(slug)),
+  };
+}
+
+/**
+ * Menghasilkan contoh arsip Laravel gagal (.env & vendor/ ikut terkompres) untuk uji validasi.
+ * @param {string} [appName='proyek-laravel']
+ * @returns {{ fileName: string, bytes: Uint8Array }}
+ */
+export function buildLaravelInvalidSampleZip(appName = 'proyek-laravel') {
+  const slug = slugifyAppName(appName) || 'proyek-laravel';
+  const root = `${slug}/`;
+  const entries = [
+    ...buildLaravelEntries(slug),
+    { path: `${root}.env`, content: 'APP_KEY=secret\n' },
+    { path: `${root}vendor/` },
+    { path: `${root}vendor/.gitkeep`, content: '' },
+  ];
+
+  return {
+    fileName: `sample-invalid-${slug}.zip`,
     bytes: buildZipArchive(entries),
   };
 }

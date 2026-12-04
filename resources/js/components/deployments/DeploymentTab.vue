@@ -6,6 +6,7 @@ import { stackApi } from '@/services/stackApi';
 import { useDeploymentsStore } from '@/stores/deployments';
 import { useToastStore } from '@/stores/toast';
 import { getPreviousRollbackTarget } from '@/utils/deploymentHelpers';
+import { formatValidationSummary } from '@/utils/submissionHelpers';
 import ActionConfirmDialog from './ActionConfirmDialog.vue';
 import DeploymentDetailDrawer from './DeploymentDetailDrawer.vue';
 import DeploymentTable from './DeploymentTable.vue';
@@ -22,6 +23,7 @@ const stacks = ref([]);
 const detailId = ref(null);
 const uploadId = ref(null);
 const editId = ref(null);
+const versionsRefreshKey = ref(0);
 const confirmState = ref({
   open: false,
   action: null, // 'rollback' | 'stop' | 'delete'
@@ -203,14 +205,31 @@ async function handleConfirmAction() {
   }
 }
 
-async function handleUploadVersion({ id, fileName, note }) {
-  const res = await deploymentsStore.uploadNewVersion(id, { fileName, note });
+async function handleUploadVersion({ id, file, version, note, onProgress }) {
+  const res = await deploymentsStore.uploadNewVersion(
+    id,
+    { file, version, notes: note },
+    (evt) => {
+      if (evt.total && onProgress) {
+        onProgress(Math.round((evt.loaded * 100) / evt.total));
+      }
+    },
+  );
   if (res.ok && res.deployment) {
     uploadId.value = null;
+    versionsRefreshKey.value += 1;
+    const passed = Boolean(res.validation?.passed);
+    const summaryText = res.validation?.summary
+      ? formatValidationSummary(res.validation.summary)
+      : '';
     toastStore.push({
-      title: `Versi ${res.deployment.active_version} berhasil di-deploy`,
-      description: `Aplikasi ${res.deployment.name} aktif dengan arsip ${fileName}.`,
-      variant: 'success',
+      title: passed
+        ? `Versi ${res.version.version} tervalidasi dan aktif`
+        : `Versi ${res.version.version} diunggah, validasi gagal`,
+      description: passed
+        ? `Arsip ${res.version.original_name} lulus semua aturan (${summaryText}).`
+        : `Periksa detail validasi di panel Detail (${summaryText}).`,
+      variant: passed ? 'success' : 'warning',
     });
   } else {
     toastStore.push({
@@ -270,12 +289,14 @@ async function handleUploadVersion({ id, fileName, note }) {
       :open="Boolean(selectedDetail)"
       :deployment="selectedDetail"
       :busy="Boolean(selectedDetail && deploymentsStore.actionLoadingId === selectedDetail.id)"
+      :versions-refresh-key="versionsRefreshKey"
       @close="detailId = null"
       @upload="openUpload"
       @rollback="requestRollback"
       @stop="requestStop"
       @edit="openEdit"
       @delete="requestDelete"
+      @versions-changed="deploymentsStore.fetchDeployments(true)"
     />
 
     <EditApplicationDrawer

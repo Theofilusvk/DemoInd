@@ -2,13 +2,16 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { AlertCircle, RefreshCw, RotateCcw } from 'lucide-vue-next';
 import { UiButton, UiStepper } from '@/components/ui';
-import { api } from '@/services/api';
-import { applicationApi } from '@/services/applicationApi';
+import { applicationApi, extractApiError } from '@/services/applicationApi';
 import { stackApi } from '@/services/stackApi';
 import { useDeploymentsStore } from '@/stores/deployments';
 import { useToastStore } from '@/stores/toast';
 import { useWizardStore } from '@/stores/wizard';
-import { DEPLOY_PIPELINE_STEPS, slugifyAppName, SUBMISSION_STEPS } from '@/utils/submissionHelpers';
+import {
+  DEPLOY_PIPELINE_STEPS,
+  slugifyAppName,
+  SUBMISSION_STEPS,
+} from '@/utils/submissionHelpers';
 import StepAppInfo from './StepAppInfo.vue';
 import StepEnvDeploy from './StepEnvDeploy.vue';
 import StepFolderGuide from './StepFolderGuide.vue';
@@ -27,15 +30,23 @@ const validationRules = ref([]);
 const loadingReference = ref(false);
 const referenceError = ref('');
 
+const uploadingVersion = ref(false);
+const uploadProgress = ref(0);
+const uploadError = ref('');
+
+const chosenStack = computed(
+  () => stacks.value.find((s) => s.slug === wizardStore.selectedStackSlug) || null,
+);
+
 const hasDraftData = computed(
   () =>
     Boolean(wizardStore.appName.trim()) ||
     Boolean(wizardStore.appDescription.trim()) ||
     Boolean(wizardStore.uploadedFile) ||
+    Boolean(wizardStore.draftApplicationId) ||
     wizardStore.currentStep > 1,
 );
 
-// Muat panduan folder & aturan validasi sesuai stack yang dipilih
 async function loadStackDetails(stack) {
   if (!stack) return;
   const [guideList, ruleList] = await Promise.all([
@@ -59,11 +70,8 @@ async function loadReferenceData() {
 
     if (chosen) {
       wizardStore.selectedStackSlug = chosen.slug;
+      wizardStore.syncEnvPresetForStack(chosen.slug);
       await loadStackDetails(chosen);
-    }
-
-    if (wizardStore.envKeys.length === 0) {
-      wizardStore.envKeys = await api.getEnvExampleKeys('laravel');
     }
   } catch {
     referenceError.value = 'Gagal memuat data panduan stack dan aturan validasi. Coba muat ulang.';
@@ -72,24 +80,138 @@ async function loadReferenceData() {
   }
 }
 
-watch(() => wizardStore.selectedStackSlug, (slug) => {
-  const chosen = stacks.value.find((s) => s.slug === slug);
-  if (chosen) loadStackDetails(chosen);
-});
+watch(
+  () => wizardStore.selectedStackSlug,
+  (slug) => {
+    wizardStore.syncEnvPresetForStack(slug);
+    const chosen = stacks.value.find((s) => s.slug === slug);
+    if (chosen) loadStackDetails(chosen);
+  },
+);
+
+watch(
+  () => wizardStore.appName,
+  (name) => {
+    if (!wizardStore.envValues.APP_NAME && name?.trim()) {
+      wizardStore.setEnvValue('APP_NAME', name.trim());
+    }
+  },
+);
 
 onMounted(() => {
   loadReferenceData();
 });
 
+async function ensureDraftApplication() {
+  if (!chosenStack.value) {
+    return {
+      ok: false,
+      message: 'Pilih ulang stack runtime pada Langkah 2 sebelum melanjutkan.',
+    };
+  }
+
+  const appName = wizardStore.appName.trim();
+  const payload = {
+    stack_id: chosenStack.value.id,
+    name: appName,
+    description: wizardStore.appDescription.trim() || null,
+    subdomain: slugifyAppName(appName) || null,
+  };
+
+  if (wizardStore.draftApplicationId) {
+    const updated = await deploymentsStore.updateApplication(wizardStore.draftApplicationId, payload);
+    return updated;
+  }
+
+  const created = await deploymentsStore.createApplication(payload);
+  if (created.ok && created.application) {
+    wizardStore.setDraftApplication(created.application.id);
+  }
+  return created;
+}
+
+async function handleUploadFile(rawFile) {
+  uploadError.value = '';
+  uploadProgress.value = 10;
+  uploadingVersion.value = true;
+  wizardStore.setUploadedFile(rawFile);
+
+  try {
+    const draft = await ensureDraftApplication();
+    if (!draft.ok || !draft.application) {
+      uploadError.value = draft.message || 'Gagal menyiapkan draft aplikasi sebelum upload.';
+      toastStore.push({
+        title: 'Gagal menyimpan draft aplikasi',
+        description: uploadError.value,
+        variant: 'error',
+      });
+      wizardStore.clearValidation();
+      uploadProgress.value = 0;
+      return;
+    }
+
+    const version = wizardStore.nextDraftVersionTag();
+    const uploaded = await applicationApi.uploadVersion(
+      draft.application.id,
+      {
+        file: rawFile,
+        version,
+        notes: 'Upload awal dari Submission Wizard',
+      },
+      (evt) => {
+        if (evt.total) {
+          uploadProgress.value = Math.min(95, Math.round((evt.loaded * 100) / evt.total));
+        }
+      },
+    );
+
+    const validation = await applicationApi.getValidations(uploaded.id);
+    wizardStore.setUploadedVersion(uploaded);
+    wizardStore.setValidationResult(validation);
+    uploadProgress.value = 100;
+    await deploymentsStore.fetchDeployments(true);
+  } catch (err) {
+    uploadProgress.value = 0;
+    uploadError.value = extractApiError(err, 'Gagal mengunggah atau memvalidasi arsip .zip.');
+    toastStore.push({
+      title: 'Upload & validasi gagal',
+      description: uploadError.value,
+      variant: 'error',
+    });
+  } finally {
+    uploadingVersion.value = false;
+  }
+}
+
+async function handleRevalidate() {
+  if (!wizardStore.uploadedVersionId || uploadingVersion.value) return;
+  uploadingVersion.value = true;
+  uploadError.value = '';
+  try {
+    const validation = await applicationApi.runValidation(wizardStore.uploadedVersionId);
+    wizardStore.setValidationResult(validation);
+    await deploymentsStore.fetchDeployments(true);
+    toastStore.push({
+      title: validation.passed ? 'Validasi ulang lulus' : 'Validasi ulang menemukan kegagalan',
+      variant: validation.passed ? 'success' : 'warning',
+    });
+  } catch (err) {
+    toastStore.push({
+      title: 'Gagal menjalankan validasi ulang',
+      description: extractApiError(err, 'Coba beberapa saat lagi.'),
+      variant: 'error',
+    });
+  } finally {
+    uploadingVersion.value = false;
+  }
+}
+
 function handleStepperSelect(stepNumber) {
-  if (wizardStore.deploying) return;
-  // Pengguna bebas melompat kembali ke langkah yang sudah pernah dicapai
+  if (wizardStore.deploying || uploadingVersion.value) return;
   if (stepNumber <= wizardStore.maxReachedStep) {
     wizardStore.setStep(stepNumber);
   }
 }
-
-const isSecretEnvKey = (key) => /(PASSWORD|SECRET|KEY|TOKEN)/i.test(key);
 
 function handleTemplateDownloaded(fileName) {
   toastStore.push({
@@ -100,7 +222,12 @@ function handleTemplateDownloaded(fileName) {
 }
 
 function handleResetDraft() {
+  uploadError.value = '';
+  uploadProgress.value = 0;
   wizardStore.reset();
+  if (chosenStack.value) {
+    wizardStore.syncEnvPresetForStack(chosenStack.value.slug);
+  }
   toastStore.push({
     title: 'Draft wizard direset',
     description: 'Formulir submission dikembalikan ke Langkah 1.',
@@ -111,79 +238,92 @@ function handleResetDraft() {
 async function handleDeploy() {
   if (wizardStore.deploying) return;
 
-  const chosenStack = stacks.value.find((s) => s.slug === wizardStore.selectedStackSlug);
-  if (!chosenStack) {
-    toastStore.push({
-      title: 'Stack tidak ditemukan',
-      description: 'Pilih ulang stack runtime pada Langkah 2 sebelum menyimpan aplikasi.',
-      variant: 'error',
-    });
-    return;
-  }
-
   wizardStore.deploying = true;
   wizardStore.deployStageIndex = 0;
 
   try {
     for (let i = 0; i < DEPLOY_PIPELINE_STEPS.length; i += 1) {
       wizardStore.deployStageIndex = i;
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await new Promise((resolve) => setTimeout(resolve, 160));
     }
 
     wizardStore.deployStageIndex = DEPLOY_PIPELINE_STEPS.length;
 
-    const appName = wizardStore.appName.trim();
-    const created = await deploymentsStore.createApplication({
-      stack_id: chosenStack.id,
-      name: appName,
-      description: wizardStore.appDescription.trim() || null,
-      subdomain: slugifyAppName(appName) || null,
-    });
-
-    if (!created.ok || !created.application) {
+    const draft = await ensureDraftApplication();
+    if (!draft.ok || !draft.application) {
       toastStore.push({
         title: 'Gagal menyimpan aplikasi',
-        description: created.message || 'Periksa kembali nama atau subdomain aplikasi Anda.',
+        description: draft.message || 'Periksa kembali nama atau subdomain aplikasi Anda.',
         variant: 'error',
       });
       return;
     }
 
-    const app = created.application;
-    const envEntries = Object.entries(wizardStore.envValues || {}).filter(
-      ([key, value]) => /^[A-Z][A-Z0-9_]*$/i.test(key) && String(value ?? '').trim() !== '',
-    );
+    const app = draft.application;
+    const presetEntries = wizardStore.envKeys
+      .filter((item) => wizardStore.useDatabase || item.category !== 'database')
+      .map((item) => ({
+        key: item.key.toUpperCase(),
+        value: String(wizardStore.envValues[item.key] ?? '').trim(),
+        is_secret: Boolean(item.isSecret),
+      }))
+      .filter((entry) => entry.value !== '');
+
+    const customEntries = wizardStore.customEnvVars
+      .map((row) => ({
+        key: String(row.key ?? '').trim().toUpperCase(),
+        value: String(row.value ?? ''),
+        is_secret: Boolean(row.is_secret),
+      }))
+      .filter((entry) => /^[A-Z][A-Z0-9_]*$/.test(entry.key));
+
+    const allEntries = [...presetEntries, ...customEntries];
 
     let savedEnvCount = 0;
     let failedEnvCount = 0;
-    if (envEntries.length > 0) {
+    if (allEntries.length > 0) {
+      const existing = await applicationApi.listEnvVars(app.id);
+      const existingMap = new Map(existing.map((item) => [item.key.toUpperCase(), item.id]));
+
       const results = await Promise.allSettled(
-        envEntries.map(([key, value]) =>
-          applicationApi.createEnvVar(app.id, {
-            key: key.toUpperCase(),
-            value: String(value),
-            is_secret: isSecretEnvKey(key),
-          }),
-        ),
+        allEntries.map((entry) => {
+          const existingId = existingMap.get(entry.key);
+          const payload = {
+            key: entry.key,
+            value: entry.value === '' ? null : entry.value,
+            is_secret: entry.is_secret,
+          };
+          return existingId
+            ? applicationApi.updateEnvVar(existingId, payload)
+            : applicationApi.createEnvVar(app.id, payload);
+        }),
       );
       savedEnvCount = results.filter((r) => r.status === 'fulfilled').length;
       failedEnvCount = results.length - savedEnvCount;
     }
 
+    await deploymentsStore.fetchDeployments(true);
+    const versionNote = wizardStore.uploadedVersionTag ? ` (${wizardStore.uploadedVersionTag})` : '';
+    const stackName = chosenStack.value?.name || wizardStore.selectedStackSlug;
+
     wizardStore.reset();
+    if (chosenStack.value) {
+      wizardStore.syncEnvPresetForStack(chosenStack.value.slug);
+    }
+
     toastStore.push({
-      title: `${app.name} berhasil disimpan`,
+      title: `${app.name}${versionNote} berhasil disimpan`,
       description:
         failedEnvCount > 0
           ? `${savedEnvCount} env var tersimpan, ${failedEnvCount} gagal. Cek detail aplikasi untuk melengkapi.`
-          : `Aplikasi (${chosenStack.name}) dengan ${savedEnvCount} env var siap di ${app.url.replace(/^https?:\/\//, '')}.`,
+          : `Stack ${stackName} dengan ${savedEnvCount} env var siap di ${app.url.replace(/^https?:\/\//, '')}.`,
       variant: failedEnvCount > 0 ? 'warning' : 'success',
     });
     emit('deployed', app);
-  } catch {
+  } catch (err) {
     toastStore.push({
-      title: 'Terjadi gangguan jaringan',
-      description: 'Proses penyimpanan terhenti sebelum selesai. Coba tekan Simpan dan deploy kembali.',
+      title: 'Terjadi gangguan saat menyimpan',
+      description: extractApiError(err, 'Coba tekan Simpan dan deploy kembali.'),
       variant: 'error',
     });
   } finally {
@@ -201,12 +341,12 @@ async function handleDeploy() {
           Submission Aplikasi Baru
         </h1>
         <p class="text-sm text-(--ink-500)">
-          Ikuti 5 langkah terpandu dari penyiapan struktur folder hingga aplikasi Anda siap di-deploy.
+          Ikuti 5 langkah terpandu dari penyiapan struktur folder, upload ZIP nyata, hingga konfigurasi environment aplikasi Anda.
         </p>
       </div>
 
       <button
-        v-if="hasDraftData && !wizardStore.deploying"
+        v-if="hasDraftData && !wizardStore.deploying && !uploadingVersion"
         type="button"
         class="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-500) whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         @click="handleResetDraft"
@@ -234,7 +374,7 @@ async function handleDeploy() {
     <UiStepper
       :steps="SUBMISSION_STEPS"
       :current-step="wizardStore.currentStep"
-      :interactive="!wizardStore.deploying"
+      :interactive="!wizardStore.deploying && !uploadingVersion"
       @select="handleStepperSelect"
     />
 
@@ -271,10 +411,16 @@ async function handleDeploy() {
     <StepUploadValidate
       v-else-if="wizardStore.currentStep === 4"
       :app-name="wizardStore.appName"
+      :stack-slug="wizardStore.selectedStackSlug"
       :uploaded-file="wizardStore.uploadedFile"
       :validation-result="wizardStore.validationResult"
-      @file-selected="(file) => wizardStore.setUploadedFile(file)"
-      @validated="(res) => wizardStore.setValidationResult(res)"
+      :uploaded-version-id="wizardStore.uploadedVersionId"
+      :uploaded-version-tag="wizardStore.uploadedVersionTag"
+      :uploading="uploadingVersion"
+      :progress="uploadProgress"
+      :upload-error="uploadError"
+      @upload-file="handleUploadFile"
+      @revalidate="handleRevalidate"
       @reset-upload="wizardStore.clearValidation()"
       @prev="wizardStore.setStep(3)"
       @next="wizardStore.setStep(5)"
@@ -283,11 +429,21 @@ async function handleDeploy() {
     <StepEnvDeploy
       v-else
       :app-name="wizardStore.appName"
+      :stack-name="chosenStack?.name || ''"
+      :stack-slug="wizardStore.selectedStackSlug"
+      :uploaded-file-name="wizardStore.uploadedFile?.name || ''"
+      :uploaded-version-tag="wizardStore.uploadedVersionTag"
+      :use-database="wizardStore.useDatabase"
       :env-keys="wizardStore.envKeys"
       :env-values="wizardStore.envValues"
+      :custom-env-vars="wizardStore.customEnvVars"
       :deploying="wizardStore.deploying"
       :deploy-stage-index="wizardStore.deployStageIndex"
+      @update:use-database="(val) => (wizardStore.useDatabase = val)"
       @update-env="({ key, value }) => wizardStore.setEnvValue(key, value)"
+      @add-custom-env="wizardStore.addCustomEnvVar()"
+      @update-custom-env="(id, patch) => wizardStore.updateCustomEnvVar(id, patch)"
+      @remove-custom-env="(id) => wizardStore.removeCustomEnvVar(id)"
       @prev="wizardStore.setStep(4)"
       @deploy="handleDeploy"
     />

@@ -4,6 +4,16 @@ export const DEPLOYMENT_STATUS_META = {
     variant: 'neutral',
     description: 'Draft aplikasi tersimpan. Unggah versi dan konfigurasi env untuk deploy.',
   },
+  uploaded: {
+    label: 'uploaded',
+    variant: 'info',
+    description: 'Arsip diunggah dan menunggu hasil validasi.',
+  },
+  validated: {
+    label: 'validated',
+    variant: 'success',
+    description: 'Struktur arsip lolos semua aturan wajib.',
+  },
   queued: {
     label: 'queued',
     variant: 'warning',
@@ -73,7 +83,10 @@ export function filterDeployments(items, { query = '', status = 'all' } = {}) {
  * @returns {string}
  */
 export function bumpMinorVersion(currentVersion) {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(currentVersion ?? '').trim());
+  if (!currentVersion || String(currentVersion).trim() === '—') {
+    return 'v1.0.0';
+  }
+  const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(currentVersion).trim());
   if (!match) return 'v1.0.1';
   const major = Number(match[1]);
   const minor = Number(match[2]) + 1;

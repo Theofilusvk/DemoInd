@@ -1,18 +1,31 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
+  AlertTriangle,
   Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   ExternalLink,
   Pencil,
+  RefreshCw,
   RotateCcw,
   Square,
   Terminal,
   Trash2,
   Upload,
+  XCircle,
 } from 'lucide-vue-next';
 import { UiBadge, UiButton, UiDrawer } from '@/components/ui';
-import { canStopDeployment, getPreviousRollbackTarget } from '@/utils/deploymentHelpers';
+import { applicationApi, extractApiError } from '@/services/applicationApi';
+import { useToastStore } from '@/stores/toast';
+import {
+  canStopDeployment,
+  formatWibTimestamp,
+  getPreviousRollbackTarget,
+} from '@/utils/deploymentHelpers';
+import { formatValidationSummary } from '@/utils/submissionHelpers';
 import DeploymentStatusBadge from './DeploymentStatusBadge.vue';
 import EnvironmentVarsPanel from './EnvironmentVarsPanel.vue';
 
@@ -29,16 +42,117 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  versionsRefreshKey: {
+    type: Number,
+    default: 0,
+  },
 });
 
-const emit = defineEmits(['close', 'upload', 'rollback', 'stop', 'edit', 'delete']);
+const emit = defineEmits([
+  'close',
+  'upload',
+  'rollback',
+  'stop',
+  'edit',
+  'delete',
+  'versions-changed',
+]);
+
+const toastStore = useToastStore();
 
 const copied = ref(false);
+const versions = ref([]);
+const versionsLoading = ref(false);
+const versionsError = ref('');
+const expandedVersionId = ref(null);
+const validationCache = ref({});
+const loadingValidationId = ref(null);
 
 const rollbackTarget = computed(() => getPreviousRollbackTarget(props.deployment));
 const stoppable = computed(() =>
   props.deployment ? canStopDeployment(props.deployment.status) : false,
 );
+
+async function fetchVersions() {
+  if (!props.open || !props.deployment?.id) return;
+  versionsLoading.value = true;
+  versionsError.value = '';
+  try {
+    versions.value = await applicationApi.listVersions(props.deployment.id);
+  } catch (err) {
+    versionsError.value = extractApiError(err, 'Gagal memuat riwayat versi.');
+  } finally {
+    versionsLoading.value = false;
+  }
+}
+
+watch(
+  () => [props.open, props.deployment?.id, props.versionsRefreshKey],
+  ([isOpen, appId]) => {
+    if (!isOpen || !appId) {
+      expandedVersionId.value = null;
+      return;
+    }
+    fetchVersions();
+  },
+  { immediate: true },
+);
+
+async function toggleValidation(versionId) {
+  if (expandedVersionId.value === versionId) {
+    expandedVersionId.value = null;
+    return;
+  }
+
+  expandedVersionId.value = versionId;
+  if (validationCache.value[versionId]) return;
+
+  loadingValidationId.value = versionId;
+  try {
+    const result = await applicationApi.getValidations(versionId);
+    validationCache.value = { ...validationCache.value, [versionId]: result };
+  } catch (err) {
+    toastStore.push({
+      title: 'Gagal memuat hasil validasi',
+      description: extractApiError(err, 'Coba ulangi beberapa saat lagi.'),
+      variant: 'error',
+    });
+  } finally {
+    loadingValidationId.value = null;
+  }
+}
+
+async function handleRevalidate(versionId) {
+  loadingValidationId.value = versionId;
+  expandedVersionId.value = versionId;
+  try {
+    const result = await applicationApi.runValidation(versionId);
+    validationCache.value = { ...validationCache.value, [versionId]: result };
+    await fetchVersions();
+    emit('versions-changed');
+    toastStore.push({
+      title: result.passed ? 'Validasi ulang lulus' : 'Validasi ulang gagal',
+      description: formatValidationSummary(result.summary),
+      variant: result.passed ? 'success' : 'warning',
+    });
+  } catch (err) {
+    toastStore.push({
+      title: 'Gagal memvalidasi ulang versi',
+      description: extractApiError(err, 'Coba beberapa saat lagi.'),
+      variant: 'error',
+    });
+  } finally {
+    loadingValidationId.value = null;
+  }
+}
+
+function formatVersionTime(raw) {
+  return raw ? formatWibTimestamp(new Date(raw)) : '—';
+}
+
+function isFailedItem(status) {
+  return status === 'failed' || status === 'error';
+}
 
 function lineClass(line) {
   const text = String(line ?? '');
@@ -104,7 +218,7 @@ async function copyLogs() {
             </dd>
           </div>
           <div class="bg-(--card) p-3">
-            <dt class="text-xs text-(--ink-500)">Deploy terakhir</dt>
+            <dt class="text-xs text-(--ink-500)">Update terakhir</dt>
             <dd class="mt-0.5 font-mono text-xs text-(--ink-900) tabular-nums">
               {{ deployment.last_deployed_at }}
             </dd>
@@ -185,58 +299,170 @@ async function copyLogs() {
       <!-- Environment variables -->
       <EnvironmentVarsPanel :application-id="deployment.id" />
 
-      <!-- Riwayat versi -->
+      <!-- Riwayat versi & hasil validasi ZIP -->
       <section aria-labelledby="detail-versions-heading" class="space-y-3 border-t border-(--border) pt-5">
         <div class="flex items-center justify-between gap-2">
           <h3 id="detail-versions-heading" class="text-xs font-semibold uppercase tracking-wide text-(--ink-500)">
-            Riwayat Versi
+            Riwayat Versi &amp; Validasi Arsip
           </h3>
           <span class="font-mono text-xs text-(--ink-500) tabular-nums">
-            {{ deployment.versions?.length || 0 }} rilis
+            {{ versions.length }} versi
           </span>
         </div>
 
         <div
-          v-if="!deployment.versions?.length"
+          v-if="versionsError"
+          role="alert"
+          class="rounded-md border border-(--status-error-text)/35 bg-(--status-error-bg) px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs text-(--status-error-text)"
+        >
+          <span>{{ versionsError }}</span>
+          <UiButton variant="outline" size="sm" @click="fetchVersions">
+            Muat ulang
+          </UiButton>
+        </div>
+
+        <div
+          v-else-if="versionsLoading"
+          class="rounded-md border border-(--border) bg-(--card) p-4 text-xs text-(--ink-500)"
+        >
+          Memuat riwayat versi arsip...
+        </div>
+
+        <div
+          v-else-if="versions.length === 0"
           class="rounded-md border border-dashed border-(--border) bg-(--card) p-4 text-center text-xs text-(--ink-500)"
         >
-          Belum ada riwayat versi rilis untuk aplikasi ini.
+          Belum ada arsip ZIP yang diunggah untuk aplikasi ini.
         </div>
 
         <ul v-else class="divide-y divide-(--border) border border-(--border) rounded-md bg-(--card)">
           <li
-            v-for="ver in deployment.versions"
-            :key="`${ver.version}-${ver.deployed_at}`"
-            class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            v-for="ver in versions"
+            :key="ver.id"
+            class="p-3.5 space-y-3"
           >
-            <div class="min-w-0 space-y-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-mono text-sm font-semibold text-(--ink-900) tabular-nums">
-                  {{ ver.version }}
-                </span>
-                <UiBadge v-if="ver.version === deployment.active_version" variant="info" mono>
-                  aktif
-                </UiBadge>
-                <DeploymentStatusBadge :status="ver.status" />
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-mono text-sm font-semibold text-(--ink-900) tabular-nums">
+                    {{ ver.version }}
+                  </span>
+                  <UiBadge v-if="ver.is_current" variant="info" mono>
+                    aktif
+                  </UiBadge>
+                  <DeploymentStatusBadge :status="ver.status" />
+                </div>
+                <p class="font-mono text-xs text-(--ink-700) truncate">
+                  {{ ver.original_name }} · {{ ver.size_kb }} KB
+                </p>
+                <p v-if="ver.notes" class="text-xs text-(--ink-700)">
+                  {{ ver.notes }}
+                </p>
+                <p class="font-mono text-[11px] text-(--ink-500) tabular-nums">
+                  {{ formatVersionTime(ver.created_at) }}
+                </p>
               </div>
-              <p class="text-xs text-(--ink-700)">
-                {{ ver.note }}
-              </p>
-              <p class="font-mono text-[11px] text-(--ink-500) tabular-nums">
-                {{ ver.deployed_at }}
-              </p>
+
+              <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                <UiButton
+                  variant="subtle"
+                  size="sm"
+                  @click="toggleValidation(ver.id)"
+                >
+                  <component
+                    :is="expandedVersionId === ver.id ? ChevronUp : ChevronDown"
+                    class="h-3.5 w-3.5"
+                    aria-hidden="true"
+                  />
+                  <span>{{ expandedVersionId === ver.id ? 'Tutup detail' : 'Lihat validasi' }}</span>
+                </UiButton>
+
+                <UiButton
+                  variant="outline"
+                  size="sm"
+                  :loading="loadingValidationId === ver.id"
+                  @click="handleRevalidate(ver.id)"
+                >
+                  <RefreshCw class="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Validasi ulang</span>
+                </UiButton>
+              </div>
             </div>
 
-            <UiButton
-              v-if="ver.version !== deployment.active_version"
-              variant="subtle"
-              size="sm"
-              :disabled="busy"
-              @click="emit('rollback', { deployment, version: ver.version })"
+            <!-- Detail hasil validasi per rule -->
+            <div
+              v-if="expandedVersionId === ver.id"
+              class="rounded-md border border-(--border) bg-[#fafbf5] overflow-hidden"
             >
-              <RotateCcw class="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Rollback</span>
-            </UiButton>
+              <div
+                v-if="loadingValidationId === ver.id && !validationCache[ver.id]"
+                class="p-3 text-xs text-(--ink-500)"
+              >
+                Memuat checklist hasil validasi...
+              </div>
+
+              <template v-else-if="validationCache[ver.id]">
+                <div class="px-3 py-2 border-b border-(--border) flex items-center justify-between gap-2 text-xs">
+                  <span class="font-semibold text-(--ink-900)">
+                    {{ validationCache[ver.id].passed ? 'Lolos validasi' : 'Ada aturan gagal' }}
+                  </span>
+                  <span class="font-mono text-(--ink-700) tabular-nums">
+                    {{ formatValidationSummary(validationCache[ver.id].summary) }}
+                  </span>
+                </div>
+
+                <ul class="divide-y divide-(--border) bg-(--card)">
+                  <li
+                    v-for="ruleRes in validationCache[ver.id].items"
+                    :key="ruleRes.id"
+                    class="px-3 py-2 flex items-start justify-between gap-2 text-xs"
+                  >
+                    <div class="flex items-start gap-2 min-w-0">
+                      <CheckCircle2
+                        v-if="ruleRes.status === 'passed'"
+                        class="h-3.5 w-3.5 text-(--status-success-text) shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <XCircle
+                        v-else-if="isFailedItem(ruleRes.status)"
+                        class="h-3.5 w-3.5 text-(--status-error-text) shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <AlertTriangle
+                        v-else
+                        class="h-3.5 w-3.5 text-(--status-warning-text) shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <div class="min-w-0">
+                        <p class="font-mono font-semibold text-(--ink-900) wrap-break-word">
+                          {{ ruleRes.target }}
+                        </p>
+                        <p class="text-(--ink-700)">{{ ruleRes.message }}</p>
+                      </div>
+                    </div>
+
+                    <UiBadge
+                      :variant="
+                        ruleRes.status === 'passed'
+                          ? 'success'
+                          : isFailedItem(ruleRes.status)
+                            ? 'error'
+                            : 'warning'
+                      "
+                      class="shrink-0"
+                    >
+                      {{
+                        ruleRes.status === 'passed'
+                          ? 'Lulus'
+                          : isFailedItem(ruleRes.status)
+                            ? 'Gagal'
+                            : 'Peringatan'
+                      }}
+                    </UiBadge>
+                  </li>
+                </ul>
+              </template>
+            </div>
           </li>
         </ul>
       </section>

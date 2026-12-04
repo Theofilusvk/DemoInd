@@ -15,11 +15,24 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        User::updateOrCreate(
+            ['email' => 'admin@demoind.test'],
+            [
+                'name' => 'Admin DemoInd',
+                'password' => 'admin123',
+                'role' => 'admin',
+                'email_verified_at' => now(),
+            ],
+        );
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        User::updateOrCreate(
+            ['email' => 'theo@demoind.test'],
+            [
+                'name' => 'Theo',
+                'password' => 'password123',
+                'role' => 'user',
+                'email_verified_at' => now(),
+            ],
+        );
     }
 }

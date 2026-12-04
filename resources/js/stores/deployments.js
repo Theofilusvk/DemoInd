@@ -123,8 +123,33 @@ export const useDeploymentsStore = defineStore('deployments', () => {
     return { ok: false, message: PENDING_PHASE_MESSAGE };
   }
 
-  async function uploadNewVersion() {
-    return { ok: false, message: PENDING_PHASE_MESSAGE };
+  async function uploadNewVersion(appId, { file, version, notes }, onUploadProgress) {
+    actionLoadingId.value = appId;
+    try {
+      const createdVersion = await applicationApi.uploadVersion(
+        appId,
+        { file, version, notes },
+        onUploadProgress,
+      );
+      const [validation, updatedApp] = await Promise.all([
+        applicationApi.getValidations(createdVersion.id),
+        applicationApi.get(appId),
+      ]);
+      replaceItem(updatedApp);
+      return {
+        ok: true,
+        deployment: updatedApp,
+        version: createdVersion,
+        validation,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        message: extractApiError(err, 'Gagal mengunggah versi baru.'),
+      };
+    } finally {
+      actionLoadingId.value = null;
+    }
   }
 
   function resetFilters() {

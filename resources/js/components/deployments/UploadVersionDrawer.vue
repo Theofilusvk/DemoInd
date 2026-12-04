@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { ArrowRight, FileArchive, Upload } from 'lucide-vue-next';
 import { UiButton, UiDrawer, UiDropzone, UiInput } from '@/components/ui';
 import { bumpMinorVersion } from '@/utils/deploymentHelpers';
+import { buildLaravelTemplateZip } from '@/utils/zipTemplateBuilder';
 
 const props = defineProps({
   open: {
@@ -21,31 +22,34 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'submit']);
 
+const rawFile = ref(null);
 const selectedFile = ref(null);
+const versionTag = ref('');
 const note = ref('');
 const errorMessage = ref('');
 const progress = ref(0);
-const uploading = ref(false);
 
 const nextVersion = computed(() =>
-  props.deployment ? bumpMinorVersion(props.deployment.active_version) : 'v1.0.1',
+  props.deployment ? bumpMinorVersion(props.deployment.active_version) : 'v1.0.0',
 );
 
 watch(
   () => props.open,
   (isOpen) => {
     if (isOpen) {
+      rawFile.value = null;
       selectedFile.value = null;
+      versionTag.value = nextVersion.value;
       note.value = '';
       errorMessage.value = '';
       progress.value = 0;
-      uploading.value = false;
     }
   },
 );
 
 function handleSelect(file) {
   errorMessage.value = '';
+  rawFile.value = file;
   selectedFile.value = {
     name: file.name,
     size: file.size,
@@ -55,41 +59,48 @@ function handleSelect(file) {
 function handleUseSampleArchive() {
   if (!props.deployment) return;
   errorMessage.value = '';
+  const targetVer = versionTag.value.trim() || nextVersion.value;
+  const archive = buildLaravelTemplateZip(props.deployment.name);
+  const file = new File([archive.bytes], archive.fileName, { type: 'application/zip' });
+  rawFile.value = file;
   selectedFile.value = {
-    name: `${props.deployment.name}-${nextVersion.value}.zip`,
-    size: 4_520_960,
+    name: file.name,
+    size: file.size,
   };
   if (!note.value.trim()) {
-    note.value = `Pembaruan rilis ${nextVersion.value}`;
+    note.value = `Pembaruan rilis ${targetVer}`;
   }
 }
 
 function handleClear() {
+  rawFile.value = null;
   selectedFile.value = null;
   errorMessage.value = '';
   progress.value = 0;
 }
 
-async function handleSubmit() {
-  if (!selectedFile.value) {
+function handleSubmit() {
+  if (!rawFile.value) {
     errorMessage.value = 'Pilih file arsip .zip terlebih dahulu sebelum mengunggah.';
+    return;
+  }
+  const normalizedVersion = versionTag.value.trim();
+  if (!normalizedVersion) {
+    errorMessage.value = 'Label versi rilis wajib diisi (contoh: v1.0.0).';
     return;
   }
 
   errorMessage.value = '';
-  uploading.value = true;
-  progress.value = 25;
-
-  await new Promise((resolve) => setTimeout(resolve, 140));
-  progress.value = 68;
-
-  await new Promise((resolve) => setTimeout(resolve, 140));
-  progress.value = 100;
+  progress.value = 10;
 
   emit('submit', {
     id: props.deployment.id,
-    fileName: selectedFile.value.name,
+    file: rawFile.value,
+    version: normalizedVersion,
     note: note.value.trim(),
+    onProgress: (pct) => {
+      progress.value = pct;
+    },
   });
 }
 </script>
@@ -108,13 +119,24 @@ async function handleSubmit() {
           <p class="mt-0.5 font-mono text-sm font-semibold text-(--ink-900) inline-flex items-center gap-2 tabular-nums">
             <span>{{ deployment.active_version }}</span>
             <ArrowRight class="h-3.5 w-3.5 text-(--ink-500)" aria-hidden="true" />
-            <span>{{ nextVersion }}</span>
+            <span>{{ versionTag || nextVersion }}</span>
           </p>
         </div>
         <span class="font-mono text-xs text-(--ink-500)">
           {{ deployment.stack }}
         </span>
       </div>
+
+      <UiInput
+        v-model="versionTag"
+        label="Label versi rilis"
+        name="release_version"
+        mono
+        placeholder="Contoh: v1.0.0"
+        hint="Harus unik per aplikasi (misal v1.0.0, v1.1.0)."
+        :disabled="submitting"
+        required
+      />
 
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-2">
@@ -128,13 +150,13 @@ async function handleSubmit() {
             @click="handleUseSampleArchive"
           >
             <FileArchive class="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Pakai arsip contoh</span>
+            <span>Pakai template ZIP contoh</span>
           </button>
         </div>
 
         <UiDropzone
           :selected-file="selectedFile"
-          :uploading="uploading || submitting"
+          :uploading="submitting"
           :progress="progress"
           :error-message="errorMessage"
           @select="handleSelect"
@@ -148,8 +170,8 @@ async function handleSubmit() {
         label="Catatan rilis (opsional)"
         name="release_note"
         placeholder="Contoh: Perbaikan halaman cetak struk harian"
-        hint="Catatan singkat ini akan tampil di riwayat versi untuk memudahkan rollback bila diperlukan."
-        :disabled="uploading || submitting"
+        hint="Catatan singkat ini akan tampil di riwayat versi untuk memudahkan pelacakan."
+        :disabled="submitting"
       />
     </form>
 
@@ -157,7 +179,7 @@ async function handleSubmit() {
       <UiButton
         variant="subtle"
         size="sm"
-        :disabled="uploading || submitting"
+        :disabled="submitting"
         @click="emit('close')"
       >
         Batal
@@ -167,11 +189,11 @@ async function handleSubmit() {
         form="upload-version-form"
         variant="primary"
         size="sm"
-        :loading="uploading || submitting"
+        :loading="submitting"
         :disabled="!selectedFile"
       >
         <Upload class="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Unggah dan deploy {{ nextVersion }}</span>
+        <span>Unggah &amp; validasi {{ versionTag || nextVersion }}</span>
       </UiButton>
     </template>
   </UiDrawer>

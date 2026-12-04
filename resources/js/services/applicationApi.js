@@ -8,16 +8,19 @@ export function extractApiError(err, fallback = 'Terjadi kesalahan saat memprose
   return firstError || data?.message || fallback;
 }
 
-const mapApplication = (app) => ({
-  ...app,
-  stack: app.stack?.name ?? 'Unknown',
-  stack_slug: app.stack?.slug ?? '',
-  url: `https://${app.subdomain || app.slug}.domain.com`,
-  active_version: app.active_version ?? '—',
-  last_deployed_at: app.created_at ? formatWibTimestamp(new Date(app.created_at)) : '—',
-  versions: Array.isArray(app.versions) ? app.versions : [],
-  logs: Array.isArray(app.logs) ? app.logs : [],
-});
+const mapApplication = (app) => {
+  const timestamp = app.current_version?.created_at || app.created_at;
+  return {
+    ...app,
+    stack: app.stack?.name ?? 'Unknown',
+    stack_slug: app.stack?.slug ?? '',
+    url: `https://${app.subdomain || app.slug}.domain.com`,
+    active_version: app.current_version?.version ?? app.active_version ?? '—',
+    last_deployed_at: timestamp ? formatWibTimestamp(new Date(timestamp)) : '—',
+    versions: Array.isArray(app.versions) ? app.versions : [],
+    logs: Array.isArray(app.logs) ? app.logs : [],
+  };
+};
 
 export const applicationApi = {
   async list() {
@@ -61,5 +64,40 @@ export const applicationApi = {
 
   async deleteEnvVar(envVarId) {
     await http.delete(`/env-vars/${envVarId}`);
+  },
+
+  async listVersions(appId) {
+    const { data } = await http.get(`/applications/${appId}/versions`);
+    return data.data ?? [];
+  },
+
+  async uploadVersion(appId, { file, version, notes }, onUploadProgress) {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('version', version);
+    if (notes && String(notes).trim()) {
+      formData.append('notes', String(notes).trim());
+    }
+
+    const { data } = await http.post(`/applications/${appId}/versions`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress,
+    });
+    return data.data;
+  },
+
+  async getVersion(versionId) {
+    const { data } = await http.get(`/versions/${versionId}`);
+    return data.data;
+  },
+
+  async getValidations(versionId) {
+    const { data } = await http.get(`/versions/${versionId}/validations`);
+    return data.data;
+  },
+
+  async runValidation(versionId) {
+    const { data } = await http.post(`/versions/${versionId}/validate`);
+    return data.data;
   },
 };
