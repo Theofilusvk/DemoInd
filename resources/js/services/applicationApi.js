@@ -8,6 +8,11 @@ export function extractApiError(err, fallback = 'Terjadi kesalahan saat memprose
   return firstError || data?.message || fallback;
 }
 
+function parseDownloadFilename(disposition, fallback) {
+  const match = /filename\*?=(?:UTF-8'')?["']?([^"';]+)["']?/i.exec(String(disposition ?? ''));
+  return match?.[1] ? decodeURIComponent(match[1]) : fallback;
+}
+
 const mapApplication = (app) => {
   const timestamp = app.current_version?.created_at || app.created_at;
   return {
@@ -98,6 +103,67 @@ export const applicationApi = {
 
   async runValidation(versionId) {
     const { data } = await http.post(`/versions/${versionId}/validate`);
+    return data.data;
+  },
+
+  async getDeployGuide(appId, { target = 'vps', versionId = null } = {}) {
+    const params = { target };
+    if (versionId) params.version_id = versionId;
+    const { data } = await http.get(`/applications/${appId}/deploy-guide`, { params });
+    return data.data;
+  },
+
+  async downloadDeployScript(appId, { target = 'vps', versionId = null } = {}) {
+    const params = { target };
+    if (versionId) params.version_id = versionId;
+    const response = await http.get(`/applications/${appId}/deploy-script/download`, {
+      params,
+      responseType: 'blob',
+    });
+    return {
+      blob: response.data,
+      filename: parseDownloadFilename(
+        response.headers?.['content-disposition'],
+        `deploy-app-${appId}.sh`,
+      ),
+    };
+  },
+
+  async downloadDeployGuide(appId, { target = 'vps', versionId = null } = {}) {
+    const params = { target };
+    if (versionId) params.version_id = versionId;
+    const response = await http.get(`/applications/${appId}/deploy-guide/download`, {
+      params,
+      responseType: 'blob',
+    });
+    return {
+      blob: response.data,
+      filename: parseDownloadFilename(
+        response.headers?.['content-disposition'],
+        `deploy-guide-${target}.md`,
+      ),
+    };
+  },
+
+  async listDeployments(appId) {
+    const { data } = await http.get(`/applications/${appId}/deployments`);
+    return data.data ?? { items: [], latest_logs: [] };
+  },
+
+  async triggerDeploy(appId, payload = {}) {
+    const { data } = await http.post(`/applications/${appId}/deployments`, payload);
+    return data.data;
+  },
+
+  async stopDeployment(appId) {
+    const { data } = await http.post(`/applications/${appId}/deployments/stop`);
+    return data.data;
+  },
+
+  async rollbackDeployment(appId, appVersionId) {
+    const { data } = await http.post(`/applications/${appId}/deployments/rollback`, {
+      app_version_id: appVersionId,
+    });
     return data.data;
   },
 };

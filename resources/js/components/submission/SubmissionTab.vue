@@ -303,6 +303,16 @@ async function handleDeploy() {
     }
 
     await deploymentsStore.fetchDeployments(true);
+
+    let finalApp = app;
+    const deployedRes = await deploymentsStore.deployApplication(app.id, {
+      target: wizardStore.deployTarget,
+      app_version_id: wizardStore.uploadedVersionId,
+    });
+    if (deployedRes.ok && deployedRes.deployment) {
+      finalApp = deployedRes.deployment;
+    }
+
     const versionNote = wizardStore.uploadedVersionTag ? ` (${wizardStore.uploadedVersionTag})` : '';
     const stackName = chosenStack.value?.name || wizardStore.selectedStackSlug;
 
@@ -312,14 +322,18 @@ async function handleDeploy() {
     }
 
     toastStore.push({
-      title: `${app.name}${versionNote} berhasil disimpan`,
+      title: deployedRes.ok
+        ? `${finalApp.name}${versionNote} siap di-deploy`
+        : `${finalApp.name}${versionNote} disimpan (deploy tertunda)`,
       description:
         failedEnvCount > 0
-          ? `${savedEnvCount} env var tersimpan, ${failedEnvCount} gagal. Cek detail aplikasi untuk melengkapi.`
-          : `Stack ${stackName} dengan ${savedEnvCount} env var siap di ${app.url.replace(/^https?:\/\//, '')}.`,
-      variant: failedEnvCount > 0 ? 'warning' : 'success',
+          ? `${savedEnvCount} env var tersimpan, ${failedEnvCount} gagal.`
+          : deployedRes.ok
+            ? `Stack ${stackName} · ${savedEnvCount} env var tersimpan. Skrip & panduan deploy siap di panel Detail.`
+            : deployedRes.message || `Aplikasi tersimpan sebagai draft.`,
+      variant: !deployedRes.ok || failedEnvCount > 0 ? 'warning' : 'success',
     });
-    emit('deployed', app);
+    emit('deployed', finalApp);
   } catch (err) {
     toastStore.push({
       title: 'Terjadi gangguan saat menyimpan',
@@ -434,12 +448,14 @@ async function handleDeploy() {
       :uploaded-file-name="wizardStore.uploadedFile?.name || ''"
       :uploaded-version-tag="wizardStore.uploadedVersionTag"
       :use-database="wizardStore.useDatabase"
+      :deploy-target="wizardStore.deployTarget"
       :env-keys="wizardStore.envKeys"
       :env-values="wizardStore.envValues"
       :custom-env-vars="wizardStore.customEnvVars"
       :deploying="wizardStore.deploying"
       :deploy-stage-index="wizardStore.deployStageIndex"
       @update:use-database="(val) => (wizardStore.useDatabase = val)"
+      @update:deploy-target="(val) => (wizardStore.deployTarget = val)"
       @update-env="({ key, value }) => wizardStore.setEnvValue(key, value)"
       @add-custom-env="wizardStore.addCustomEnvVar()"
       @update-custom-env="(id, patch) => wizardStore.updateCustomEnvVar(id, patch)"

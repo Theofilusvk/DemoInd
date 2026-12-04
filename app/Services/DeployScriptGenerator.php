@@ -1,0 +1,267 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Application;
+use App\Models\AppVersion;
+
+class DeployScriptGenerator
+{
+    public function hasDatabaseConfig(Application $app): bool
+    {
+        return $app->environmentVariables()
+            ->where('key', 'DB_DATABASE')
+            ->get()
+            ->contains(fn ($env) => trim((string) $env->value) !== '');
+    }
+
+    public function scriptFilename(Application $app, ?AppVersion $version = null): string
+    {
+        $verTag = $version?->version ?: ($app->currentVersion?->version ?: 'v1.0.0');
+
+        return "deploy-{$app->slug}-{$verTag}.sh";
+    }
+
+    public function resolveAppUrl(Application $app): string
+    {
+        $host = $app->subdomain ?: $app->slug;
+
+        return "https://{$host}.domain.com";
+    }
+
+    public function generateScript(
+        Application $app,
+        ?AppVersion $version = null,
+        string $target = 'vps',
+        bool $maskSecrets = false,
+    ): string {
+        $app->loadMissing(['stack', 'currentVersion']);
+        $slug = $app->stack?->slug ?: 'default';
+
+        $stubPath = resource_path("deploy-templates/{$slug}.stub");
+        if (! is_file($stubPath)) {
+            $stubPath = resource_path('deploy-templates/default.stub');
+        }
+
+        $template = file_get_contents($stubPath) ?: '';
+        $verTag = $version?->version ?: ($app->currentVersion?->version ?: 'v1.0.0');
+        $deployDir = $target === 'shared_hosting'
+            ? "~/apps/{$app->slug}"
+            : "/var/www/{$app->slug}";
+
+        $envLines = $app->environmentVariables()
+            ->orderBy('key')
+            ->get()
+            ->map(function ($env) use ($maskSecrets) {
+                $raw = $maskSecrets && $env->is_secret && $env->value !== null
+                    ? '********'
+                    : (string) ($env->value ?? '');
+                $escaped = str_replace(['\\', '"'], ['\\\\', '\\"'], $raw);
+
+                return "{$env->key}=\"{$escaped}\"";
+            });
+
+        $envBlock = $envLines->isNotEmpty()
+            ? $envLines->implode("\n")
+            : "APP_NAME=\"{$app->name}\"";
+
+        $hasDb = $this->hasDatabaseConfig($app);
+        $dbMigrateBlock = $hasDb
+            ? "echo '==> Menjalankan migrasi database...'\nphp artisan migrate --force"
+            : "echo '==> Melewati migrasi (aplikasi tanpa database)'";
+
+        $replacements = [
+            '{{APP_NAME}}' => $app->name,
+            '{{APP_SLUG}}' => $app->slug,
+            '{{APP_URL}}' => $this->resolveAppUrl($app),
+            '{{STACK_NAME}}' => $app->stack?->name ?: 'Custom',
+            '{{VERSION}}' => $verTag,
+            '{{TARGET}}' => $target === 'shared_hosting' ? 'Shared Hosting (cPanel)' : 'VPS (Ubuntu / Nginx)',
+            '{{DEPLOY_DIR}}' => $deployDir,
+            '{{GENERATED_AT}}' => now()->format('Y-m-d H:i:s T'),
+            '{{ENV_BLOCK}}' => $envBlock,
+            '{{DB_MIGRATE_BLOCK}}' => $dbMigrateBlock,
+        ];
+
+        $rendered = str_replace(array_keys($replacements), array_values($replacements), $template);
+
+        return str_replace(["\r\n", "\r"], "\n", $rendered);
+    }
+
+    public function generateGuide(
+        Application $app,
+        ?AppVersion $version = null,
+        string $target = 'vps',
+    ): array {
+        $app->loadMissing(['stack', 'currentVersion']);
+        $slug = $app->stack?->slug ?: 'default';
+        $hasDb = $this->hasDatabaseConfig($app);
+        $verTag = $version?->version ?: ($app->currentVersion?->version ?: 'v1.0.0');
+        $scriptName = $this->scriptFilename($app, $version);
+        $appUrl = $this->resolveAppUrl($app);
+
+        $vps = $this->buildVpsGuide($app, $slug, $hasDb, $verTag, $scriptName, $appUrl);
+        $shared = $this->buildSharedHostingGuide($app, $slug, $hasDb, $verTag, $scriptName, $appUrl);
+        $activeGuide = $target === 'shared_hosting' ? $shared : $vps;
+
+        return [
+            'vps' => $vps,
+            'shared_hosting' => $shared,
+            'markdown' => $this->formatMarkdown($app, $verTag, $target, $activeGuide),
+        ];
+    }
+
+    private function buildVpsGuide(
+        Application $app,
+        string $slug,
+        bool $hasDb,
+        string $verTag,
+        string $scriptName,
+        string $appUrl,
+    ): array {
+        $isStatic = in_array($slug, ['react', 'vue', 'static-html', 'static-vite'], true);
+        $prerequisites = $isStatic
+            ? ['Ubuntu 22.04+ / Debian VPS dengan akses sudo', 'Nginx web server terpasang', 'Node.js 20+ (untuk stack React/Vue)']
+            : ['Ubuntu 22.04+ VPS dengan akses sudo', 'Nginx + PHP 8.3 FPM + Composer 2', $hasDb ? 'MySQL / MariaDB server berjalan & database sudah dibuat' : 'Tanpa database (mode non-DB aktif)'];
+
+        $steps = [
+            [
+                'title' => 'Siapkan folder rilis di server',
+                'command' => "sudo mkdir -p /var/www/{$app->slug} && sudo chown -R \$USER:\$USER /var/www/{$app->slug}",
+                'note' => 'Memastikan user SSH Anda memiliki hak tulis ke direktori aplikasi.',
+            ],
+            [
+                'title' => "Unggah arsip ZIP ({$verTag}) & skrip {$scriptName}",
+                'command' => "scp {$app->slug}.zip {$scriptName} user@SERVER_IP:/var/www/{$app->slug}/",
+                'note' => 'Ekstrak arsip ZIP di server dengan perintah unzip lalu masuk ke direktori hasil ekstrak.',
+            ],
+        ];
+
+        if ($hasDb && ! $isStatic) {
+            $steps[] = [
+                'title' => 'Pastikan skema database tersedia',
+                'command' => "mysql -u root -p -e \"CREATE DATABASE IF NOT EXISTS " . $this->dbName($app) . ";\"",
+                'note' => 'Lewati jika database sudah dibuat di server.',
+            ];
+        }
+
+        $steps[] = [
+            'title' => 'Jalankan skrip deploy otomatis',
+            'command' => "cd /var/www/{$app->slug} && chmod +x {$scriptName} && ./{$scriptName}",
+            'note' => 'Skrip menulis file .env, menginstall dependensi production, dan menyiapkan aplikasi.',
+        ];
+
+        $webRoot = $slug === 'laravel' ? "/var/www/{$app->slug}/public" : "/var/www/{$app->slug}";
+        $domain = parse_url($appUrl, PHP_URL_HOST) ?: "{$app->slug}.domain.com";
+        $steps[] = [
+            'title' => 'Arahkan Nginx & aktifkan HTTPS',
+            'command' => "sudo certbot --nginx -d {$domain} # root nginx: {$webRoot}",
+            'note' => "Pastikan root VirtualHost Nginx mengarah ke {$webRoot}.",
+        ];
+
+        return [
+            'title' => 'Panduan Deploy VPS (Ubuntu + Nginx)',
+            'prerequisites' => $prerequisites,
+            'steps' => $steps,
+        ];
+    }
+
+    private function buildSharedHostingGuide(
+        Application $app,
+        string $slug,
+        bool $hasDb,
+        string $verTag,
+        string $scriptName,
+        string $appUrl,
+    ): array {
+        $isStatic = in_array($slug, ['react', 'vue', 'static-html', 'static-vite'], true);
+        $prerequisites = [
+            'Akun cPanel / DirectAdmin dengan akses File Manager',
+            $isStatic ? 'Build lokal terlebih dahulu (npm run build) jika memakai React/Vue' : 'PHP 8.2/8.3 aktif di Select PHP Version cPanel',
+        ];
+        if ($hasDb) {
+            $prerequisites[] = 'Database MySQL & user dibuat lewat menu MySQL Database Wizard';
+        }
+
+        $steps = [
+            [
+                'title' => "Upload & ekstrak arsip ({$verTag}) di File Manager",
+                'command' => "apps/{$app->slug}/ (atau public_html untuk static/SPA)",
+                'note' => 'Buka File Manager cPanel, upload file .zip, lalu klik Extract.',
+            ],
+        ];
+
+        if (! $isStatic) {
+            $steps[] = [
+                'title' => 'Jalankan composer install / skrip deploy',
+                'command' => "chmod +x {$scriptName} && ./{$scriptName}",
+                'note' => "Jika cPanel memiliki menu Terminal, jalankan {$scriptName} (atau jalankan composer install --no-dev di lokal sebelum zip bila shared hosting tidak mendukung composer).",
+            ];
+            $steps[] = [
+                'title' => 'Salin isi public/ atau atur Document Root',
+                'command' => "Document Root -> /home/USER/apps/{$app->slug}/public",
+                'note' => 'Arahkan subdomain di menu Domains / Subdomains ke folder public/.',
+            ];
+        } else {
+            $steps[] = [
+                'title' => 'Pastikan index.html berada di root domain',
+                'command' => "Document Root -> /home/USER/public_html ({$appUrl})",
+                'note' => 'Untuk SPA (React/Vue), tambahkan aturan rewrite fallback ke index.html pada .htaccess.',
+            ];
+        }
+
+        if ($hasDb && ! $isStatic) {
+            $steps[] = [
+                'title' => 'Sinkronkan kredensial database & migrasi',
+                'command' => 'php artisan migrate --force',
+                'note' => 'Cocokkan nilai DB_DATABASE, DB_USERNAME, DB_PASSWORD pada file .env dengan user dari MySQL Database Wizard.',
+            ];
+        }
+
+        return [
+            'title' => 'Panduan Deploy Shared Hosting (cPanel / DirectAdmin)',
+            'prerequisites' => $prerequisites,
+            'steps' => $steps,
+        ];
+    }
+
+    private function dbName(Application $app): string
+    {
+        $dbVar = $app->environmentVariables()->where('key', 'DB_DATABASE')->first();
+
+        return trim((string) ($dbVar?->value ?: $app->slug));
+    }
+
+    private function formatMarkdown(Application $app, string $verTag, string $target, array $guide): string
+    {
+        $lines = [
+            "# {$guide['title']} — {$app->name} ({$verTag})",
+            '',
+            "- **Stack:** " . ($app->stack?->name ?: '-'),
+            "- **Target:** " . ($target === 'shared_hosting' ? 'Shared Hosting' : 'VPS'),
+            '- **URL Target:** ' . $this->resolveAppUrl($app),
+            '- **Mode Database:** ' . ($this->hasDatabaseConfig($app) ? 'Pakai database' : 'Tanpa database'),
+            '',
+            '## Prasyarat',
+        ];
+
+        foreach ($guide['prerequisites'] as $req) {
+            $lines[] = "- {$req}";
+        }
+
+        $lines[] = '';
+        $lines[] = '## Langkah Deploy';
+
+        foreach ($guide['steps'] as $idx => $step) {
+            $num = $idx + 1;
+            $lines[] = '';
+            $lines[] = "### {$num}. {$step['title']}";
+            $lines[] = '```bash';
+            $lines[] = $step['command'];
+            $lines[] = '```';
+            $lines[] = $step['note'];
+        }
+
+        return implode("\n", $lines) . "\n";
+    }
+}

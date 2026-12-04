@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\ApplicationController;
 use App\Http\Controllers\Api\EnvironmentVariableController;
 use App\Http\Controllers\Api\VersionController;
 use App\Http\Controllers\Api\ValidationController;
+use App\Http\Controllers\Api\DeploymentController;
 
 
 
@@ -55,4 +56,12 @@ Route::middleware('auth:sanctum')->group(function () {
     // Validasi struktur folder hasil ekstrak ZIP
     Route::get('versions/{version}/validations', [ValidationController::class, 'show']);
     Route::post('versions/{version}/validate', [ValidationController::class, 'run']);
+    // Generator skrip deploy, panduan, & lifecycle deployment
+    Route::get('applications/{application}/deploy-guide', [DeploymentController::class, 'guide']);
+    Route::get('applications/{application}/deploy-script/download', [DeploymentController::class, 'downloadScript']);
+    Route::get('applications/{application}/deploy-guide/download', [DeploymentController::class, 'downloadGuide']);
+    Route::get('applications/{application}/deployments', [DeploymentController::class, 'index']);
+    Route::post('applications/{application}/deployments', [DeploymentController::class, 'store']);
+    Route::post('applications/{application}/deployments/stop', [DeploymentController::class, 'stop']);
+    Route::post('applications/{application}/deployments/rollback', [DeploymentController::class, 'rollback']);
 });

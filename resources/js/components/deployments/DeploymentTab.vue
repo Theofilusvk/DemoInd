@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { AlertCircle, RefreshCw } from 'lucide-vue-next';
 import { UiButton } from '@/components/ui';
 import { stackApi } from '@/services/stackApi';
@@ -14,7 +14,14 @@ import DeploymentToolbar from './DeploymentToolbar.vue';
 import EditApplicationDrawer from './EditApplicationDrawer.vue';
 import UploadVersionDrawer from './UploadVersionDrawer.vue';
 
-const emit = defineEmits(['go-submission']);
+const props = defineProps({
+  initialDetailId: {
+    type: [Number, String, null],
+    default: null,
+  },
+});
+
+const emit = defineEmits(['go-submission', 'clear-initial-detail']);
 
 const deploymentsStore = useDeploymentsStore();
 const toastStore = useToastStore();
@@ -29,7 +36,19 @@ const confirmState = ref({
   action: null, // 'rollback' | 'stop' | 'delete'
   deployment: null,
   targetVersion: null,
+  targetVersionId: null,
 });
+
+watch(
+  () => props.initialDetailId,
+  (id) => {
+    if (id !== null && id !== undefined && id !== '') {
+      detailId.value = Number(id) || id;
+      emit('clear-initial-detail');
+    }
+  },
+  { immediate: true },
+);
 
 onMounted(async () => {
   try {
@@ -59,7 +78,7 @@ const confirmMeta = computed(() => {
   if (action === 'delete') {
     return {
       title: `Hapus aplikasi ${deployment.name}?`,
-      description: `Aplikasi ${deployment.name} beserta seluruh environment variables terkait akan dihapus permanen dari akun Anda.`,
+      description: `Aplikasi ${deployment.name} beserta seluruh versi dan environment variables terkait akan dihapus permanen dari akun Anda.`,
       confirmLabel: 'Ya, hapus aplikasi',
       confirmVariant: 'danger',
     };
@@ -67,14 +86,14 @@ const confirmMeta = computed(() => {
   if (action === 'stop') {
     return {
       title: `Hentikan ${deployment.name}?`,
-      description: `Layanan ${deployment.name} (${deployment.active_version}) akan dihentikan sementara sehingga URL tidak dapat diakses sampai Anda menjalankan ulang atau mengunggah versi baru.`,
+      description: `Layanan ${deployment.name} (${deployment.active_version}) akan ditandai berhenti sehingga status menjadi stopped hingga Anda menjalankan ulang deploy.`,
       confirmLabel: 'Ya, hentikan layanan',
       confirmVariant: 'danger',
     };
   }
   return {
     title: `Rollback ${deployment.name} ke ${targetVersion}?`,
-    description: `Aplikasi akan dikembalikan dari ${deployment.active_version} ke snapshot ${targetVersion}. Konfigurasi cache akan dimuat ulang otomatis.`,
+    description: `Aplikasi akan dikembalikan dari ${deployment.active_version} ke versi ${targetVersion}, skrip deploy diperbarui, dan log rollback dicatat.`,
     confirmLabel: `Rollback ke ${targetVersion}`,
     confirmVariant: 'primary',
   };
@@ -94,6 +113,7 @@ function openEdit(row) {
 
 function handleEdited(updatedApp) {
   editId.value = null;
+  versionsRefreshKey.value += 1;
   toastStore.push({
     title: `Aplikasi ${updatedApp.name} diperbarui`,
     description: 'Perubahan informasi aplikasi berhasil disimpan.',
@@ -101,16 +121,37 @@ function handleEdited(updatedApp) {
   });
 }
 
+async function handleDeployApplication({ deployment, target }) {
+  const res = await deploymentsStore.deployApplication(deployment.id, { target });
+  if (res.ok) {
+    versionsRefreshKey.value += 1;
+    toastStore.push({
+      title: `${deployment.name} berhasil di-deploy`,
+      description: `Skrip ${target === 'shared_hosting' ? 'Shared Hosting' : 'VPS'} dan log rilis ${res.record?.version || ''} tersimpan.`,
+      variant: 'success',
+    });
+  } else {
+    toastStore.push({
+      title: 'Gagal menjalankan deployment',
+      description: res.message || 'Pastikan aplikasi memiliki versi tervalidasi.',
+      variant: 'error',
+    });
+  }
+}
+
 function requestRollback(payload) {
   const deployment = payload.deployment || payload;
-  const targetVersion = payload.version || getPreviousRollbackTarget(deployment)?.version;
-  if (!targetVersion) return;
+  const fallbackTarget = getPreviousRollbackTarget(deployment);
+  const targetVersion = payload.version || fallbackTarget?.version;
+  const targetVersionId = payload.versionId || fallbackTarget?.id;
+  if (!targetVersion || !targetVersionId) return;
 
   confirmState.value = {
     open: true,
     action: 'rollback',
     deployment,
     targetVersion,
+    targetVersionId,
   };
 }
 
@@ -120,6 +161,7 @@ function requestStop(deployment) {
     action: 'stop',
     deployment,
     targetVersion: null,
+    targetVersionId: null,
   };
 }
 
@@ -129,6 +171,7 @@ function requestDelete(deployment) {
     action: 'delete',
     deployment,
     targetVersion: null,
+    targetVersionId: null,
   };
 }
 
@@ -138,11 +181,12 @@ function closeConfirm() {
     action: null,
     deployment: null,
     targetVersion: null,
+    targetVersionId: null,
   };
 }
 
 async function handleConfirmAction() {
-  const { action, deployment, targetVersion } = confirmState.value;
+  const { action, deployment, targetVersion, targetVersionId } = confirmState.value;
   if (!deployment) return;
 
   if (action === 'delete') {
@@ -154,7 +198,7 @@ async function handleConfirmAction() {
       }
       toastStore.push({
         title: `Aplikasi ${deployment.name} dihapus`,
-        description: 'Aplikasi dan environment variables terkait telah dihapus.',
+        description: 'Aplikasi beserta versi dan environment variables telah dihapus.',
         variant: 'info',
       });
     } else {
@@ -171,6 +215,7 @@ async function handleConfirmAction() {
     const res = await deploymentsStore.stopDeployment(deployment.id);
     closeConfirm();
     if (res.ok) {
+      versionsRefreshKey.value += 1;
       toastStore.push({
         title: `${deployment.name} dihentikan`,
         description: 'Status layanan diperbarui menjadi stopped.',
@@ -187,9 +232,10 @@ async function handleConfirmAction() {
   }
 
   if (action === 'rollback') {
-    const res = await deploymentsStore.rollbackDeployment(deployment.id, targetVersion);
+    const res = await deploymentsStore.rollbackDeployment(deployment.id, targetVersionId);
     closeConfirm();
     if (res.ok) {
+      versionsRefreshKey.value += 1;
       toastStore.push({
         title: `Rollback ${deployment.name} selesai`,
         description: `Versi ${targetVersion} kini aktif kembali.`,
@@ -292,6 +338,7 @@ async function handleUploadVersion({ id, file, version, note, onProgress }) {
       :versions-refresh-key="versionsRefreshKey"
       @close="detailId = null"
       @upload="openUpload"
+      @deploy="handleDeployApplication"
       @rollback="requestRollback"
       @stop="requestStop"
       @edit="openEdit"

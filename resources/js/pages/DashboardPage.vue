@@ -17,6 +17,12 @@ function resolveTab(rawTab) {
 }
 
 const activeTab = ref(resolveTab(route.query.tab));
+const pendingDetailId = ref(null);
+
+function handleDeployed(app) {
+  pendingDetailId.value = app?.id ?? null;
+  activeTab.value = 'deployment';
+}
 
 watch(
   () => route.query.tab,
@@ -55,12 +61,14 @@ watch(
   >
     <DeploymentTab
       v-if="activeTab === 'deployment'"
+      :initial-detail-id="pendingDetailId"
       @go-submission="activeTab = 'submission'"
+      @clear-initial-detail="pendingDetailId = null"
     />
 
     <SubmissionTab
       v-else
-      @deployed="activeTab = 'deployment'"
+      @deployed="handleDeployed"
     />
   </DashboardLayout>
 </template>

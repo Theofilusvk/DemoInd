@@ -29,7 +29,11 @@ class ApplicationController extends Controller
         if ($application->user_id !== $request->user()->id) {
             return $this->fail('Akses ditolak', 403);
         }
-        return $this->ok(new ApplicationResource($application->load(['stack', 'currentVersion'])), 'Detail aplikasi');
+        return $this->ok(new ApplicationResource($application->load([
+            'stack',
+            'currentVersion',
+            'versions' => fn ($q) => $q->where('status', 'validated')->latest(),
+        ])), 'Detail aplikasi');
     }
 
     public function update(ApplicationRequest $request, Application $application): JsonResponse

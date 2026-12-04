@@ -23,9 +23,9 @@ import { useToastStore } from '@/stores/toast';
 import {
   canStopDeployment,
   formatWibTimestamp,
-  getPreviousRollbackTarget,
 } from '@/utils/deploymentHelpers';
 import { formatValidationSummary } from '@/utils/submissionHelpers';
+import DeployGuidePanel from './DeployGuidePanel.vue';
 import DeploymentStatusBadge from './DeploymentStatusBadge.vue';
 import EnvironmentVarsPanel from './EnvironmentVarsPanel.vue';
 
@@ -51,6 +51,7 @@ const props = defineProps({
 const emit = defineEmits([
   'close',
   'upload',
+  'deploy',
   'rollback',
   'stop',
   'edit',
@@ -62,25 +63,43 @@ const toastStore = useToastStore();
 
 const copied = ref(false);
 const versions = ref([]);
+const latestLogs = ref([]);
 const versionsLoading = ref(false);
 const versionsError = ref('');
 const expandedVersionId = ref(null);
 const validationCache = ref({});
 const loadingValidationId = ref(null);
+const localGuideRefreshKey = ref(0);
 
-const rollbackTarget = computed(() => getPreviousRollbackTarget(props.deployment));
+const hasValidatedVersion = computed(() =>
+  versions.value.some((ver) => ver.status === 'validated'),
+);
+
+const rollbackTarget = computed(() =>
+  versions.value.find((ver) => ver.status === 'validated' && !ver.is_current) || null,
+);
+
 const stoppable = computed(() =>
   props.deployment ? canStopDeployment(props.deployment.status) : false,
 );
 
-async function fetchVersions() {
+const combinedRefreshKey = computed(
+  () => props.versionsRefreshKey + localGuideRefreshKey.value,
+);
+
+async function fetchDetails() {
   if (!props.open || !props.deployment?.id) return;
   versionsLoading.value = true;
   versionsError.value = '';
   try {
-    versions.value = await applicationApi.listVersions(props.deployment.id);
+    const [versionList, deployHistory] = await Promise.all([
+      applicationApi.listVersions(props.deployment.id),
+      applicationApi.listDeployments(props.deployment.id),
+    ]);
+    versions.value = versionList;
+    latestLogs.value = deployHistory.latest_logs ?? [];
   } catch (err) {
-    versionsError.value = extractApiError(err, 'Gagal memuat riwayat versi.');
+    versionsError.value = extractApiError(err, 'Gagal memuat riwayat versi dan log deployment.');
   } finally {
     versionsLoading.value = false;
   }
@@ -91,9 +110,10 @@ watch(
   ([isOpen, appId]) => {
     if (!isOpen || !appId) {
       expandedVersionId.value = null;
+      latestLogs.value = [];
       return;
     }
-    fetchVersions();
+    fetchDetails();
   },
   { immediate: true },
 );
@@ -128,7 +148,7 @@ async function handleRevalidate(versionId) {
   try {
     const result = await applicationApi.runValidation(versionId);
     validationCache.value = { ...validationCache.value, [versionId]: result };
-    await fetchVersions();
+    await fetchDetails();
     emit('versions-changed');
     toastStore.push({
       title: result.passed ? 'Validasi ulang lulus' : 'Validasi ulang gagal',
@@ -159,18 +179,18 @@ function lineClass(line) {
   if (text.includes('ERROR:') || text.includes('Gagal')) {
     return 'text-[#ffb4ab]';
   }
-  if (text.includes('Saran:')) {
+  if (text.includes('Saran:') || text.includes('Catatan:') || text.includes('dihentikan')) {
     return 'text-(--yellow-300)';
   }
-  if (text.includes('200 OK') || text.includes('selesai dan aktif') || text.includes('kini aktif')) {
+  if (text.includes('200 OK') || text.includes('selesai dan aktif') || text.includes('Mengaktifkan versi')) {
     return 'text-(--green-300)';
   }
   return 'text-(--terminal-text)';
 }
 
 async function copyLogs() {
-  if (!props.deployment?.logs?.length) return;
-  const content = props.deployment.logs.join('\n');
+  if (!latestLogs.value.length) return;
+  const content = latestLogs.value.join('\n');
   try {
     await navigator.clipboard?.writeText(content);
     copied.value = true;
@@ -258,7 +278,7 @@ async function copyLogs() {
             variant="outline"
             size="sm"
             :disabled="!rollbackTarget || busy"
-            @click="emit('rollback', { deployment, version: rollbackTarget?.version })"
+            @click="emit('rollback', { deployment, version: rollbackTarget?.version, versionId: rollbackTarget?.id })"
           >
             <RotateCcw class="h-3.5 w-3.5" aria-hidden="true" />
             <span>{{ rollbackTarget ? `Rollback ke ${rollbackTarget.version}` : 'Rollback' }}</span>
@@ -297,7 +317,19 @@ async function copyLogs() {
       </section>
 
       <!-- Environment variables -->
-      <EnvironmentVarsPanel :application-id="deployment.id" />
+      <EnvironmentVarsPanel
+        :application-id="deployment.id"
+        @changed="localGuideRefreshKey += 1"
+      />
+
+      <!-- Panduan & Skrip Deploy Generator -->
+      <DeployGuidePanel
+        :application-id="deployment.id"
+        :has-validated-version="hasValidatedVersion"
+        :refresh-key="combinedRefreshKey"
+        :deploying="busy"
+        @deploy="({ target }) => emit('deploy', { deployment, target })"
+      />
 
       <!-- Riwayat versi & hasil validasi ZIP -->
       <section aria-labelledby="detail-versions-heading" class="space-y-3 border-t border-(--border) pt-5">
@@ -316,7 +348,7 @@ async function copyLogs() {
           class="rounded-md border border-(--status-error-text)/35 bg-(--status-error-bg) px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs text-(--status-error-text)"
         >
           <span>{{ versionsError }}</span>
-          <UiButton variant="outline" size="sm" @click="fetchVersions">
+          <UiButton variant="outline" size="sm" @click="fetchDetails">
             Muat ulang
           </UiButton>
         </div>
@@ -364,6 +396,17 @@ async function copyLogs() {
               </div>
 
               <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                <UiButton
+                  v-if="ver.status === 'validated' && !ver.is_current"
+                  variant="primary"
+                  size="sm"
+                  :disabled="busy"
+                  @click="emit('rollback', { deployment, version: ver.version, versionId: ver.id })"
+                >
+                  <RotateCcw class="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Rollback</span>
+                </UiButton>
+
                 <UiButton
                   variant="subtle"
                   size="sm"
@@ -480,7 +523,8 @@ async function copyLogs() {
 
           <button
             type="button"
-            class="h-7 px-2 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-500) transition-colors cursor-pointer"
+            :disabled="latestLogs.length === 0"
+            class="h-7 px-2 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-500) transition-colors cursor-pointer disabled:opacity-45"
             @click="copyLogs"
           >
             <Check v-if="copied" class="h-3.5 w-3.5 text-(--status-success-text)" aria-hidden="true" />
@@ -492,14 +536,14 @@ async function copyLogs() {
         <div class="rounded-md border border-(--ink-900) bg-(--terminal-bg) overflow-hidden">
           <div class="flex items-center justify-between px-3.5 py-2 border-b border-white/10 text-[11px] font-mono text-(--terminal-muted)">
             <span>{{ deployment.name }} · {{ deployment.active_version }}</span>
-            <span class="tabular-nums">{{ deployment.logs?.length || 0 }} baris</span>
+            <span class="tabular-nums">{{ latestLogs.length }} baris</span>
           </div>
 
           <div
-            v-if="!deployment.logs?.length"
+            v-if="latestLogs.length === 0"
             class="p-4 text-center font-mono text-xs text-(--terminal-muted)"
           >
-            Belum ada log deployment tercatat.
+            Belum ada log deployment. Klik Generate &amp; Deploy di atas setelah mengunggah arsip valid.
           </div>
 
           <div
@@ -509,7 +553,7 @@ async function copyLogs() {
             class="p-3.5 max-h-72 overflow-y-auto font-mono text-xs leading-6 space-y-1"
           >
             <p
-              v-for="(line, index) in deployment.logs"
+              v-for="(line, index) in latestLogs"
               :key="index"
               :class="['wrap-break-word', lineClass(line)]"
             >

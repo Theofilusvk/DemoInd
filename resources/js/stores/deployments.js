@@ -4,8 +4,6 @@ import { applicationApi, extractApiError } from '@/services/applicationApi';
 import { useAuthStore } from '@/stores/auth';
 import { filterDeployments } from '@/utils/deploymentHelpers';
 
-const PENDING_PHASE_MESSAGE = 'Fitur ini akan terhubung ke backend pada fase FE-5/FE-6.';
-
 export const useDeploymentsStore = defineStore('deployments', () => {
   const items = ref([]);
   const loading = ref(false);
@@ -115,12 +113,90 @@ export const useDeploymentsStore = defineStore('deployments', () => {
     }
   }
 
-  async function stopDeployment() {
-    return { ok: false, message: PENDING_PHASE_MESSAGE };
+  async function deployApplication(appId, { target = 'vps', app_version_id = null } = {}) {
+    actionLoadingId.value = appId;
+    try {
+      const payload = { target };
+      if (app_version_id) {
+        payload.app_version_id = app_version_id;
+      }
+      const res = await applicationApi.triggerDeploy(appId, payload);
+      const updatedApp = await applicationApi.get(appId);
+      replaceItem(updatedApp);
+      return {
+        ok: true,
+        deployment: updatedApp,
+        record: res.deployment,
+        logs: res.logs ?? [],
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        message: extractApiError(err, 'Gagal menjalankan deployment aplikasi.'),
+      };
+    } finally {
+      actionLoadingId.value = null;
+    }
   }
 
-  async function rollbackDeployment() {
-    return { ok: false, message: PENDING_PHASE_MESSAGE };
+  async function stopDeployment(appId) {
+    actionLoadingId.value = appId;
+    try {
+      const res = await applicationApi.stopDeployment(appId);
+      const updatedApp = await applicationApi.get(appId);
+      replaceItem(updatedApp);
+      return {
+        ok: true,
+        deployment: updatedApp,
+        logs: res.logs ?? [],
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        message: extractApiError(err, 'Gagal menghentikan layanan aplikasi.'),
+      };
+    } finally {
+      actionLoadingId.value = null;
+    }
+  }
+
+  async function rollbackDeployment(appId, targetVersionOrId) {
+    let versionId = null;
+    if (typeof targetVersionOrId === 'number') {
+      versionId = targetVersionOrId;
+    } else if (targetVersionOrId && typeof targetVersionOrId === 'object') {
+      versionId = targetVersionOrId.id ?? null;
+    } else if (typeof targetVersionOrId === 'string') {
+      const app = items.value.find((item) => item.id === appId);
+      const found = app?.versions?.find((v) => v.version === targetVersionOrId);
+      versionId = found?.id ?? null;
+    }
+
+    if (!versionId) {
+      return {
+        ok: false,
+        message: 'Versi target rollback tidak ditemukan.',
+      };
+    }
+
+    actionLoadingId.value = appId;
+    try {
+      const res = await applicationApi.rollbackDeployment(appId, versionId);
+      const updatedApp = await applicationApi.get(appId);
+      replaceItem(updatedApp);
+      return {
+        ok: true,
+        deployment: updatedApp,
+        logs: res.logs ?? [],
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        message: extractApiError(err, 'Gagal melakukan rollback versi.'),
+      };
+    } finally {
+      actionLoadingId.value = null;
+    }
   }
 
   async function uploadNewVersion(appId, { file, version, notes }, onUploadProgress) {
@@ -177,6 +253,7 @@ export const useDeploymentsStore = defineStore('deployments', () => {
     createApplication,
     updateApplication,
     deleteApplication,
+    deployApplication,
     stopDeployment,
     rollbackDeployment,
     uploadNewVersion,

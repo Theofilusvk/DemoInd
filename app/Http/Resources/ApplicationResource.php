@@ -15,6 +15,7 @@ class ApplicationResource extends JsonResource
             'stack_id' => $this->stack_id,
             'stack' => new StackResource($this->whenLoaded('stack')),
             'current_version' => new AppVersionResource($this->whenLoaded('currentVersion')),
+            'versions' => AppVersionResource::collection($this->whenLoaded('versions')),
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,

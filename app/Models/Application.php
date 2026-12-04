@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Application extends Model
@@ -42,5 +43,10 @@ class Application extends Model
     public function currentVersion(): HasOne
     {
         return $this->hasOne(AppVersion::class)->where('is_current', true);
+    }
+
+    public function deployments(): HasManyThrough
+    {
+        return $this->hasManyThrough(Deployment::class, AppVersion::class)->latest('deployments.id');
     }
 }

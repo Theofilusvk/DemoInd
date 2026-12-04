@@ -35,4 +35,9 @@ class AppVersion extends Model
     {
         return $this->hasMany(ValidationResult::class);
     }
+
+    public function deployments(): HasMany
+    {
+        return $this->hasMany(Deployment::class)->latest();
+    }
 }

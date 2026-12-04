@@ -44,6 +44,10 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  deployTarget: {
+    type: String,
+    default: 'vps',
+  },
   envKeys: {
     type: Array,
     default: () => [],
@@ -68,6 +72,7 @@ const props = defineProps({
 
 const emit = defineEmits([
   'update:useDatabase',
+  'update:deployTarget',
   'update-env',
   'add-custom-env',
   'update-custom-env',
@@ -209,6 +214,44 @@ function stepStatus(index) {
     </div>
 
     <form id="submission-env-form" class="space-y-5" novalidate @submit.prevent="handleSubmit">
+      <!-- Target server deploy -->
+      <fieldset class="space-y-2">
+        <legend class="text-xs font-semibold uppercase tracking-wide text-(--ink-500)">
+          Target Panduan &amp; Skrip Deploy
+        </legend>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            type="button"
+            :aria-pressed="deployTarget === 'vps' ? 'true' : 'false'"
+            :class="[
+              'rounded-md border p-3 text-left transition-colors cursor-pointer',
+              deployTarget === 'vps'
+                ? 'border-(--ink-900) bg-[#fafcf2]'
+                : 'border-(--border) bg-(--card) hover:border-(--ink-500)',
+            ]"
+            @click="emit('update:deployTarget', 'vps')"
+          >
+            <p class="text-xs font-semibold text-(--ink-900)">VPS (Ubuntu / Nginx)</p>
+            <p class="mt-0.5 text-xs text-(--ink-500)">Skrip bash .sh otomatis + Nginx + SSL Certbot.</p>
+          </button>
+
+          <button
+            type="button"
+            :aria-pressed="deployTarget === 'shared_hosting' ? 'true' : 'false'"
+            :class="[
+              'rounded-md border p-3 text-left transition-colors cursor-pointer',
+              deployTarget === 'shared_hosting'
+                ? 'border-(--ink-900) bg-[#fafcf2]'
+                : 'border-(--border) bg-(--card) hover:border-(--ink-500)',
+            ]"
+            @click="emit('update:deployTarget', 'shared_hosting')"
+          >
+            <p class="text-xs font-semibold text-(--ink-900)">Shared Hosting (cPanel)</p>
+            <p class="mt-0.5 text-xs text-(--ink-500)">Panduan File Manager, Document Root &amp; MySQL Wizard.</p>
+          </button>
+        </div>
+      </fieldset>
+
       <div class="divide-y divide-(--border) border border-(--border) rounded-md">
         <div v-if="visibleEnvKeys.length === 0" class="p-6 text-center bg-(--card) space-y-1">
           <p class="text-sm font-semibold text-(--ink-900)">

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# DemoInd Auto-Generated Deploy Script (Laravel)
+# Aplikasi : {{APP_NAME}} ({{APP_SLUG}})
+# Versi    : {{VERSION}}
+# Target   : {{TARGET}}
+# URL      : {{APP_URL}}
+# Dibuat   : {{GENERATED_AT}}
+
+DEPLOY_DIR="${DEPLOY_DIR:-{{DEPLOY_DIR}}}"
+
+echo "==> [1/6] Memastikan direktori rilis tersedia: $DEPLOY_DIR"
+mkdir -p "$DEPLOY_DIR"
+cd "$DEPLOY_DIR"
+
+echo "==> [2/6] Memasang dependensi PHP production..."
+composer install --no-dev --optimize-autoloader --no-interaction
+
+echo "==> [3/6] Menulis file .env..."
+cat <<'DEMOIN_ENV' > .env
+{{ENV_BLOCK}}
+DEMOIN_ENV
+
+if ! grep -qE '^APP_KEY=.+' .env; then
+  echo "==> Menggenerate APP_KEY baru..."
+  php artisan key:generate --force
+fi
+
+echo "==> [4/6] Menyiapkan database..."
+{{DB_MIGRATE_BLOCK}}
+
+echo "==> [5/6] Optimasi cache Laravel & storage link..."
+php artisan storage:link || true
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+
+echo "==> [6/6] Mengatur izin folder storage & bootstrap/cache..."
+chmod -R 775 storage bootstrap/cache
+
+echo "==> Selesai! {{APP_NAME}} ({{VERSION}}) siap diakses di {{APP_URL}}"
