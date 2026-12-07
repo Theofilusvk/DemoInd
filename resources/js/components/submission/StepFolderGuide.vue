@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -12,6 +12,7 @@ import {
   HardDrive,
 } from 'lucide-vue-next';
 import { UiBadge, UiButton, UiCard, UiFileTree } from '@/components/ui';
+import { stackApi } from '@/services/stackApi';
 import { groupValidationRules, slugifyAppName } from '@/utils/submissionHelpers';
 import { buildStackTemplateZip } from '@/utils/zipTemplateBuilder';
 
@@ -19,6 +20,10 @@ const props = defineProps({
   appName: {
     type: String,
     default: '',
+  },
+  stackId: {
+    type: [Number, String, null],
+    default: null,
   },
   stackSlug: {
     type: String,
@@ -44,15 +49,11 @@ const props = defineProps({
 
 const emit = defineEmits(['prev', 'next', 'downloaded']);
 
+const downloading = ref(false);
 const rootLabel = computed(() => `${slugifyAppName(props.appName) || `proyek-${props.stackSlug || 'app'}`}/`);
 const groupedRules = computed(() => groupValidationRules(props.validationRules));
 
-function handleDownloadTemplate() {
-  const { fileName, bytes } = buildStackTemplateZip(
-    props.stackSlug || 'laravel',
-    props.appName || `proyek-${props.stackSlug || 'app'}`,
-  );
-  const blob = new Blob([bytes], { type: 'application/zip' });
+function triggerZipDownload(blob, fileName) {
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;
@@ -62,6 +63,27 @@ function handleDownloadTemplate() {
   document.body.removeChild(link);
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
   emit('downloaded', fileName);
+}
+
+async function handleDownloadTemplate() {
+  downloading.value = true;
+  try {
+    if (props.stackId) {
+      const { blob, filename } = await stackApi.downloadTemplate(props.stackId, props.appName);
+      triggerZipDownload(blob, filename);
+      return;
+    }
+  } catch {
+    // Fallback ke pembentuk ZIP lokal jika endpoint template gagal dihubungi
+  } finally {
+    downloading.value = false;
+  }
+
+  const { fileName, bytes } = buildStackTemplateZip(
+    props.stackSlug || 'laravel',
+    props.appName || `proyek-${props.stackSlug || 'app'}`,
+  );
+  triggerZipDownload(new Blob([bytes], { type: 'application/zip' }), fileName);
 }
 </script>
 
@@ -78,7 +100,7 @@ function handleDownloadTemplate() {
           </p>
         </div>
 
-        <UiButton variant="secondary" size="md" @click="handleDownloadTemplate">
+        <UiButton variant="secondary" size="md" :loading="downloading" @click="handleDownloadTemplate">
           <Download class="h-4 w-4" aria-hidden="true" />
           <span>Unduh template folder (zip)</span>
         </UiButton>

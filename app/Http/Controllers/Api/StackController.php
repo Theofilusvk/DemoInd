@@ -7,20 +7,17 @@ use App\Http\Requests\StackRequest;
 use App\Http\Resources\StackResource;
 use App\Models\Stack;
 use App\Services\StackService;
+use App\Services\StackTemplateService;
 use Illuminate\Http\JsonResponse;
-use Psy\Util\Json;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class StackController extends Controller
 {
-
-    public function __construct(private StackService $service) {}
-
-    // Response berulang di bikin function "ok"
-    public function ok(mixed $data, string $message, int $code = 200): JsonResponse
-    {
-        return response()->json(['success' => true, 'data' => $data, 'message' =>
-        $message], $code);
-    }
+    public function __construct(
+        private StackService $service,
+        private StackTemplateService $templates,
+    ) {}
 
     public function index(): JsonResponse
     {
@@ -32,38 +29,41 @@ class StackController extends Controller
         return $this->ok(
             new StackResource($this->service->create($request->validated())),
             'Stack berhasil dibuat',
-            201
+            201,
         );
     }
 
-    /**
-     * Display the specified resource.
-     */
     public function show(Stack $stack): JsonResponse
     {
         return $this->ok(
             new StackResource($stack->loadCount(['folderGuides', 'rules'])),
-            'Detail stack'
+            'Detail stack',
         );
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(StackRequest $request, Stack $stack): JsonResponse
     {
         return $this->ok(
             new StackResource($this->service->update($stack, $request->validated())),
-            'Stack berhasil diperbarui'
+            'Stack berhasil diperbarui',
         );
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(Stack $stack): JsonResponse
     {
         $this->service->delete($stack);
+
         return $this->ok(null, 'Stack berhasil dihapus');
+    }
+
+    public function template(Request $request, Stack $stack): BinaryFileResponse
+    {
+        $zip = $this->templates->generateZip($stack, $request->query('app_name'));
+
+        return response()
+            ->download($zip['path'], $zip['filename'], [
+                'Content-Type' => 'application/zip',
+            ])
+            ->deleteFileAfterSend(true);
     }
 }

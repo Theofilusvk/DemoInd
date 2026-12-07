@@ -1,11 +1,40 @@
 import { http } from '@/services/http';
 import { formatWibTimestamp } from '@/utils/deploymentHelpers';
 
+function translateValidationText(message) {
+  const text = String(message ?? '');
+  if (!text) return '';
+  if (/already been taken/i.test(text)) {
+    return 'Nilai tersebut sudah digunakan. Silakan pakai nama atau kode lain.';
+  }
+  if (/must be a file of type/i.test(text)) {
+    return 'Format file tidak didukung. Pastikan arsip berformat .zip yang valid.';
+  }
+  if (/format is invalid/i.test(text)) {
+    return 'Format isian tidak sesuai aturan (periksa huruf/angka/tanda hubung).';
+  }
+  if (/may not be greater than|must not be greater than/i.test(text)) {
+    return 'Ukuran atau panjang input melebihi batas yang diizinkan.';
+  }
+  return text;
+}
+
 export function extractApiError(err, fallback = 'Terjadi kesalahan saat memproses permintaan.') {
-  const data = err?.response?.data;
+  if (!err?.response) {
+    return 'Tidak dapat terhubung ke server DemoInd. Pastikan koneksi dan server lokal aktif.';
+  }
+
+  const status = err.response.status;
+  if (status === 401) return 'Sesi login Anda berakhir. Silakan masuk ulang.';
+  if (status === 403) return 'Anda tidak memiliki izin untuk mengakses data ini.';
+  if (status === 413) return 'Ukuran arsip ZIP melebihi batas maksimal 50 MB.';
+  if (status >= 500) return 'Terjadi gangguan pada server DemoInd. Coba ulangi beberapa saat lagi.';
+
+  const data = err.response.data;
   const firstField = data?.errors ? Object.values(data.errors)[0] : null;
   const firstError = Array.isArray(firstField) ? firstField[0] : firstField;
-  return firstError || data?.message || fallback;
+
+  return translateValidationText(firstError || data?.message) || fallback;
 }
 
 function parseDownloadFilename(disposition, fallback) {

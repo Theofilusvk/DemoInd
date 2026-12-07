@@ -112,7 +112,7 @@ async function handleSubmit() {
         Buat akun DemoInd
       </h1>
       <p class="text-sm text-(--ink-700)">
-        Mulai siapkan folder proyek Laravel dan jalankan deployment pertama Anda secara terpandu.
+        Mulai siapkan folder proyek dan jalankan deployment pertama Anda secara terpandu.
       </p>
     </div>
 
@@ -148,7 +148,6 @@ async function handleSubmit() {
         type="email"
         autocomplete="email"
         placeholder="nama@contoh.id"
-        hint="Tautan verifikasi akan dikirim ke alamat email ini."
         :error="fieldErrors.email"
         required
         @update:model-value="handleUpdate('email', $event)"
@@ -195,7 +194,7 @@ async function handleSubmit() {
       Daftar
     </UiButton>
 
-    <p class="text-sm text-(--ink-700)">
+    <p class="text-sm text-(--ink-700) text-center">
       Sudah punya akun?
       <RouterLink
         to="/login"

@@ -127,7 +127,7 @@ async function handleResendVerification() {
         Masuk ke akun Anda
       </h1>
       <p class="text-sm text-(--ink-700)">
-        Lanjutkan pengelolaan deployment dan riwayat rilis aplikasi Laravel Anda.
+        Lanjutkan pengelolaan deployment dan riwayat rilis aplikasi Anda.
       </p>
     </div>
 
@@ -227,7 +227,7 @@ async function handleResendVerification() {
       Masuk
     </UiButton>
 
-    <p class="text-sm text-(--ink-700)">
+    <p class="text-sm text-(--ink-700) text-center">
       Belum punya akun?
       <RouterLink
         to="/register"

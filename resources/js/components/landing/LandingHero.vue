@@ -87,9 +87,9 @@ function selectEntry(entry) {
             </h1>
 
             <p class="text-base text-(--ink-700) max-w-xl leading-relaxed">
-              DemoInd membantu Anda menyusun folder proyek Laravel, memeriksa isi arsip
+              DemoInd membantu Anda menyusun folder proyek Laravel, Static HTML, Node.js, Vue, maupun React, memeriksa isi arsip
               <code class="font-mono text-[14px] text-(--ink-900)">.zip</code> secara otomatis,
-              dan menjalankan deployment dengan pesan perbaikan yang jelas sebelum aplikasi tayang.
+              dan menghasilkan skrip serta panduan deploy yang jelas sebelum aplikasi tayang.
             </p>
 
             <div class="flex flex-wrap items-center gap-3 pt-2">
@@ -104,7 +104,7 @@ function selectEntry(entry) {
           </div>
 
           <div class="border-t border-(--border) pt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-(--ink-500)">
-            <span>Stack aktif: <strong class="font-medium text-(--ink-900)">Laravel</strong></span>
+            <span>Stack aktif: <strong class="font-medium text-(--ink-900)">Laravel, Static Nginx, Node.js, Vue, React</strong></span>
             <span aria-hidden="true">·</span>
             <span>Format unggah: <strong class="font-mono font-medium text-(--ink-900)">.zip (maks. 50 MB)</strong></span>
             <span aria-hidden="true">·</span>

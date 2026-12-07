@@ -67,4 +67,20 @@ export const stackApi = {
   async deleteRule(id) {
     await http.delete(`/rules/${id}`);
   },
+
+  async downloadTemplate(stackId, appName = '') {
+    const params = appName && String(appName).trim()
+      ? { app_name: String(appName).trim() }
+      : {};
+    const response = await http.get(`/stacks/${stackId}/template`, {
+      params,
+      responseType: 'blob',
+    });
+    const disposition = response.headers?.['content-disposition'];
+    const match = /filename\*?=(?:UTF-8'')?["']?([^"';]+)["']?/i.exec(String(disposition ?? ''));
+    return {
+      blob: response.data,
+      filename: match?.[1] ? decodeURIComponent(match[1]) : `template-stack-${stackId}.zip`,
+    };
+  },
 };

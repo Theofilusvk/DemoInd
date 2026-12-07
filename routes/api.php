@@ -30,6 +30,7 @@ Route::get('/user', function (Request $request) {
 })->middleware('auth:sanctum');
 
 // udh ambil semua get/post/put/delete
+Route::get('stacks/{stack}/template', [StackController::class, 'template']);
 Route::apiResource('stacks', StackController::class);
 
 
