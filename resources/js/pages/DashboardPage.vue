@@ -17,10 +17,12 @@ function resolveTab(rawTab) {
 }
 
 const activeTab = ref(resolveTab(route.query.tab));
-const pendingDetailId = ref(null);
 
 function handleDeployed(app) {
-  pendingDetailId.value = app?.id ?? null;
+  if (app?.id) {
+    router.push({ name: 'application-detail', params: { id: app.id } });
+    return;
+  }
   activeTab.value = 'deployment';
 }
 
@@ -61,9 +63,7 @@ watch(
   >
     <DeploymentTab
       v-if="activeTab === 'deployment'"
-      :initial-detail-id="pendingDetailId"
       @go-submission="activeTab = 'submission'"
-      @clear-initial-detail="pendingDetailId = null"
     />
 
     <SubmissionTab

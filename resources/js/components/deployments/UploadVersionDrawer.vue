@@ -1,9 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { ArrowRight, FileArchive, Upload } from 'lucide-vue-next';
+import { ArrowRight, Upload } from 'lucide-vue-next';
 import { UiButton, UiDrawer, UiDropzone, UiInput } from '@/components/ui';
 import { bumpMinorVersion } from '@/utils/deploymentHelpers';
-import { buildStackTemplateZip } from '@/utils/zipTemplateBuilder';
 
 const props = defineProps({
   open: {
@@ -54,25 +53,6 @@ function handleSelect(file) {
     name: file.name,
     size: file.size,
   };
-}
-
-function handleUseSampleArchive() {
-  if (!props.deployment) return;
-  errorMessage.value = '';
-  const targetVer = versionTag.value.trim() || nextVersion.value;
-  const archive = buildStackTemplateZip(
-    props.deployment.stack_slug || 'laravel',
-    props.deployment.name,
-  );
-  const file = new File([archive.bytes], archive.fileName, { type: 'application/zip' });
-  rawFile.value = file;
-  selectedFile.value = {
-    name: file.name,
-    size: file.size,
-  };
-  if (!note.value.trim()) {
-    note.value = `Pembaruan rilis ${targetVer}`;
-  }
 }
 
 function handleClear() {
@@ -142,20 +122,9 @@ function handleSubmit() {
       />
 
       <div class="space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <p class="text-sm font-medium text-(--ink-900)">
-            Arsip proyek (<span class="font-mono text-xs">.zip</span>)
-          </p>
-          <button
-            v-if="!selectedFile"
-            type="button"
-            class="inline-flex items-center gap-1 text-xs font-medium text-(--ink-700) underline decoration-(--ink-300) underline-offset-2 hover:text-(--ink-900) cursor-pointer"
-            @click="handleUseSampleArchive"
-          >
-            <FileArchive class="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Pakai template ZIP contoh</span>
-          </button>
-        </div>
+        <p class="text-sm font-medium text-(--ink-900)">
+          Arsip proyek (<span class="font-mono text-xs">.zip</span>)
+        </p>
 
         <UiDropzone
           :selected-file="selectedFile"

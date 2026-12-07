@@ -4,6 +4,7 @@ import LoginPage from '@/pages/LoginPage.vue';
 import RegisterPage from '@/pages/RegisterPage.vue';
 import VerifyEmailPage from '@/pages/VerifyEmailPage.vue';
 import DashboardPage from '@/pages/DashboardPage.vue';
+import ApplicationDetailPage from '@/pages/ApplicationDetailPage.vue';
 import AdminStacksPage from '@/pages/AdminStacksPage.vue';
 import { useAuthStore } from '@/stores/auth';
 
@@ -52,6 +53,16 @@ export const routes = [
     component: DashboardPage,
     meta: {
       title: 'Dashboard — DemoInd',
+      layout: 'dashboard',
+      requiresAuth: true,
+    },
+  },
+  {
+    path: '/app/applications/:id',
+    name: 'application-detail',
+    component: ApplicationDetailPage,
+    meta: {
+      title: 'Detail Aplikasi — DemoInd',
       layout: 'dashboard',
       requiresAuth: true,
     },

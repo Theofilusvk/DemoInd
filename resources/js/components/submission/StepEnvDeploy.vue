@@ -5,15 +5,16 @@ import {
   CheckCircle2,
   Clock,
   Database,
+  Info,
   Loader2,
   Lock,
   Plus,
   Rocket,
-  Sparkles,
   Trash2,
 } from 'lucide-vue-next';
 import { UiBadge, UiButton, UiCard, UiInput } from '@/components/ui';
 import {
+  APPROVED_DB_ENGINES,
   DEPLOY_PIPELINE_STEPS,
   slugifyAppName,
   validateEnvValues,
@@ -44,6 +45,14 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  dbEngine: {
+    type: String,
+    default: 'mysql',
+  },
+  detectedEnvSource: {
+    type: String,
+    default: null,
+  },
   deployTarget: {
     type: String,
     default: 'vps',
@@ -72,6 +81,7 @@ const props = defineProps({
 
 const emit = defineEmits([
   'update:useDatabase',
+  'update:dbEngine',
   'update:deployTarget',
   'update-env',
   'add-custom-env',
@@ -98,21 +108,9 @@ const validation = computed(() =>
   }),
 );
 
-const targetDomain = computed(() => `${slugifyAppName(props.appName) || 'aplikasi-baru'}.domain.com`);
-
-function fillDemoDbValues() {
-  const slug = slugifyAppName(props.appName) || 'aplikasi_proyek';
-  const dbSlug = slug.replace(/-/g, '_');
-  if (!props.envValues.APP_NAME) {
-    emit('update-env', { key: 'APP_NAME', value: props.appName || 'DemoInd App' });
-  }
-  if (!props.envValues.DB_DATABASE) {
-    emit('update-env', { key: 'DB_DATABASE', value: `db_${dbSlug}` });
-  }
-  if (!props.envValues.DB_USERNAME) {
-    emit('update-env', { key: 'DB_USERNAME', value: `usr_${dbSlug}` });
-  }
-}
+const appSlug = computed(() => slugifyAppName(props.appName) || 'aplikasi-baru');
+const targetDomain = computed(() => `${appSlug.value}.domain.com`);
+const suggestedDbName = computed(() => `db_${appSlug.value.replace(/-/g, '_')}`);
 
 function handleSubmit() {
   submittedAttempt.value = true;
@@ -129,25 +127,13 @@ function stepStatus(index) {
 
 <template>
   <UiCard v-if="!deploying" padding="lg" class="space-y-5">
-    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-(--border) pb-4">
-      <div class="space-y-1">
-        <h2 class="text-base font-semibold text-(--ink-900)">
-          Langkah 5: Environment dan konfirmasi akhir
-        </h2>
-        <p class="text-sm text-(--ink-500)">
-          Tinjau ringkasan submission lalu lengkapi variabel environment untuk <code class="font-mono text-xs text-(--ink-900)">{{ targetDomain }}</code>.
-        </p>
-      </div>
-
-      <button
-        v-if="useDatabase && hasDatabasePreset"
-        type="button"
-        class="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-500) whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-        @click="fillDemoDbValues"
-      >
-        <Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Isi contoh nilai database</span>
-      </button>
+    <div class="space-y-1 border-b border-(--border) pb-4">
+      <h2 class="text-base font-semibold text-(--ink-900)">
+        Langkah 5: Database, environment, dan deploy
+      </h2>
+      <p class="text-sm text-(--ink-500)">
+        Tinjau ringkasan submission, tentukan layanan database yang disetujui, lalu lengkapi variabel environment untuk <code class="font-mono text-xs text-(--ink-900)">{{ targetDomain }}</code>.
+      </p>
     </div>
 
     <!-- Ringkasan Submission sebelum simpan akhir -->
@@ -179,37 +165,80 @@ function stepStatus(index) {
       <div class="bg-[#fafbf5] p-3">
         <dt class="text-[11px] uppercase tracking-wide text-(--ink-500)">Mode database</dt>
         <dd class="mt-0.5 text-xs font-semibold text-(--ink-900)">
-          {{ useDatabase ? 'Pakai database' : 'Tanpa database' }}
+          {{ useDatabase ? (dbEngine === 'pgsql' ? 'PostgreSQL' : 'MySQL') : 'Tanpa database' }}
         </dd>
       </div>
     </dl>
 
-    <!-- Toggle kebutuhan database -->
-    <div class="rounded-md border border-(--border) bg-(--card) px-4 py-3 flex items-start gap-3">
-      <input
-        id="use-database-toggle"
-        :checked="useDatabase"
-        type="checkbox"
-        class="mt-0.5 h-4 w-4 rounded-sm border-(--border) accent-(--ink-900) cursor-pointer"
-        @change="emit('update:useDatabase', $event.target.checked)"
-      />
-      <label for="use-database-toggle" class="space-y-0.5 text-xs cursor-pointer">
-        <span class="font-semibold text-(--ink-900) inline-flex items-center gap-1.5">
-          <Database class="h-3.5 w-3.5 text-(--ink-700)" aria-hidden="true" />
-          <span>Aplikasi ini menggunakan database</span>
-        </span>
-        <p class="text-(--ink-500) leading-relaxed">
-          Matikan jika proyek Anda tidak memakai database (misal landing page, portofolio, atau aplikasi frontend/statis) agar kolom <code class="font-mono">DB_*</code> dilewati.
-        </p>
-      </label>
+    <!-- Notifikasi hasil parse otomatis .env -->
+    <div
+      v-if="detectedEnvSource"
+      class="rounded-md border border-(--status-info-text)/30 bg-(--status-info-bg)/60 px-4 py-3 flex items-start gap-2.5 text-xs text-(--ink-900)"
+    >
+      <Info class="h-4 w-4 text-(--status-info-text) shrink-0 mt-0.5" aria-hidden="true" />
+      <p class="leading-relaxed">
+        Nilai awal variabel di bawah telah diisi otomatis dari file <code class="font-mono font-semibold">{{ detectedEnvSource }}</code> di dalam arsip ZIP Anda. Silakan tinjau atau sesuaikan sebelum deploy.
+      </p>
+    </div>
+
+    <!-- Toggle & Pilihan Jenis Database (MySQL / PostgreSQL) -->
+    <div class="rounded-md border border-(--border) bg-(--card) p-4 space-y-4">
+      <div class="flex items-start gap-3">
+        <input
+          id="use-database-toggle"
+          :checked="useDatabase"
+          type="checkbox"
+          class="mt-0.5 h-4 w-4 rounded-sm border-(--border) accent-(--ink-900) cursor-pointer"
+          @change="emit('update:useDatabase', $event.target.checked)"
+        />
+        <label for="use-database-toggle" class="space-y-0.5 text-xs cursor-pointer">
+          <span class="font-semibold text-(--ink-900) inline-flex items-center gap-1.5">
+            <Database class="h-3.5 w-3.5 text-(--ink-700)" aria-hidden="true" />
+            <span>Aplikasi ini menggunakan database</span>
+          </span>
+          <p class="text-(--ink-500) leading-relaxed">
+            Matikan jika proyek Anda tidak memakai database agar kolom <code class="font-mono">DB_*</code> dilewati.
+          </p>
+        </label>
+      </div>
+
+      <div v-if="useDatabase && hasDatabasePreset" class="border-t border-(--border) pt-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs font-semibold text-(--ink-900)">
+            Jenis database yang disetujui
+          </p>
+          <UiBadge variant="neutral" mono>
+            Target DB: {{ suggestedDbName }}
+          </UiBadge>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            v-for="engine in APPROVED_DB_ENGINES"
+            :key="engine.value"
+            type="button"
+            :aria-pressed="dbEngine === engine.value ? 'true' : 'false'"
+            :class="[
+              'rounded-md border px-3.5 py-2.5 text-left transition-colors cursor-pointer flex items-center justify-between',
+              dbEngine === engine.value
+                ? 'border-(--ink-900) bg-[#fafcf2]'
+                : 'border-(--border) bg-(--card) hover:border-(--ink-500)',
+            ]"
+            @click="emit('update:dbEngine', engine.value)"
+          >
+            <span class="text-xs font-semibold text-(--ink-900)">{{ engine.label }}</span>
+            <span class="font-mono text-[11px] text-(--ink-500)">Port {{ engine.defaultPort }}</span>
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Catatan keamanan enkripsi -->
-    <div class="rounded-md border border-(--status-info-text)/30 bg-(--status-info-bg)/60 px-4 py-3 flex items-start gap-2.5 text-xs text-(--ink-900)">
-      <Lock class="h-4 w-4 text-(--status-info-text) shrink-0 mt-0.5" aria-hidden="true" />
+    <div class="rounded-md border border-(--border) bg-[#fafbf5] px-4 py-3 flex items-start gap-2.5 text-xs text-(--ink-700)">
+      <Lock class="h-4 w-4 text-(--ink-700) shrink-0 mt-0.5" aria-hidden="true" />
       <p class="leading-relaxed">
-        <strong class="font-semibold">Keamanan variabel environment:</strong>
-        nilai bertipe rahasia disimpan terenkripsi dan disembunyikan kembali setelah Anda menekan <em>Simpan dan deploy</em>.
+        <strong class="font-semibold text-(--ink-900)">Keamanan variabel environment:</strong>
+        nilai bertipe rahasia (termasuk <code class="font-mono">DB_PASSWORD</code>) disembunyikan pada pratinjau setelah Anda menekan <em>Simpan dan deploy</em>.
       </p>
     </div>
 
@@ -305,7 +334,7 @@ function stepStatus(index) {
               Variabel tambahan (Custom)
             </h3>
             <p class="text-xs text-(--ink-500)">
-              Tambahkan key lain sesuai kebutuhan aplikasi Anda, misalnya <code class="font-mono">MIDTRANS_SERVER_KEY</code> atau <code class="font-mono">VITE_API_URL</code>.
+              Tambahkan atau tinjau variabel tambahan dari file <code class="font-mono">.env</code> Anda.
             </p>
           </div>
 
@@ -401,7 +430,7 @@ function stepStatus(index) {
         Menyimpan konfigurasi {{ targetDomain }}
       </h2>
       <p class="text-sm text-(--ink-500)">
-        Mohon tunggu sebentar. Anda akan diarahkan ke tab Deployment setelah selesai.
+        Mohon tunggu sebentar. Anda akan diarahkan ke halaman detail aplikasi setelah selesai.
       </p>
     </div>
 

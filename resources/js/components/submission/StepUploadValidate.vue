@@ -5,17 +5,13 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  FileArchive,
+  Info,
   RefreshCw,
   Wrench,
   XCircle,
 } from 'lucide-vue-next';
 import { UiBadge, UiButton, UiCard, UiDropzone } from '@/components/ui';
 import { formatValidationSummary } from '@/utils/submissionHelpers';
-import {
-  buildStackInvalidSampleZip,
-  buildStackTemplateZip,
-} from '@/utils/zipTemplateBuilder';
 
 const props = defineProps({
   appName: {
@@ -32,10 +28,6 @@ const props = defineProps({
   },
   validationResult: {
     type: Object,
-    default: null,
-  },
-  uploadedVersionId: {
-    type: [Number, String, null],
     default: null,
   },
   uploadedVersionTag: {
@@ -58,7 +50,6 @@ const props = defineProps({
 
 const emit = defineEmits([
   'upload-file',
-  'revalidate',
   'reset-upload',
   'prev',
   'next',
@@ -70,28 +61,14 @@ const dropzoneError = computed(() => localError.value || props.uploadError);
 const summaryText = computed(() =>
   props.validationResult ? formatValidationSummary(props.validationResult.summary) : '',
 );
+const detectedEnv = computed(() => props.validationResult?.detected_env ?? null);
 
 function isFailedItem(status) {
   return status === 'failed' || status === 'error';
 }
 
-const SUPPORTED_SAMPLE_STACKS = new Set(['laravel', 'static-html', 'nodejs', 'vue', 'react']);
-const hasSampleArchive = computed(() => SUPPORTED_SAMPLE_STACKS.has(props.stackSlug));
-
 function handleFileSelect(file) {
   localError.value = '';
-  emit('upload-file', file);
-}
-
-function handleUseSample(mode) {
-  localError.value = '';
-  const slug = props.stackSlug || 'laravel';
-  const archive =
-    mode === 'fail'
-      ? buildStackInvalidSampleZip(slug, props.appName || `proyek-${slug}`)
-      : buildStackTemplateZip(slug, props.appName || `proyek-${slug}`);
-
-  const file = new File([archive.bytes], archive.fileName, { type: 'application/zip' });
   emit('upload-file', file);
 }
 
@@ -113,32 +90,9 @@ function handleReupload() {
     </div>
 
     <div class="space-y-3">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <p class="text-xs font-medium text-(--ink-700)">
-          Unggah file <code class="font-mono text-(--ink-900)">.zip</code> lokal Anda:
-        </p>
-        <div v-if="hasSampleArchive" class="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            :disabled="uploading"
-            class="h-7 px-2.5 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-900) hover:border-(--ink-900) transition-colors cursor-pointer disabled:opacity-50"
-            @click="handleUseSample('pass')"
-          >
-            <FileArchive class="h-3.5 w-3.5 text-(--status-success-text)" aria-hidden="true" />
-            <span>Uji arsip valid (ZIP)</span>
-          </button>
-
-          <button
-            type="button"
-            :disabled="uploading"
-            class="h-7 px-2.5 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-900) hover:border-(--ink-900) transition-colors cursor-pointer disabled:opacity-50"
-            @click="handleUseSample('fail')"
-          >
-            <FileArchive class="h-3.5 w-3.5 text-(--status-error-text)" aria-hidden="true" />
-            <span>Uji arsip gagal</span>
-          </button>
-        </div>
-      </div>
+      <p class="text-xs font-medium text-(--ink-700)">
+        Unggah file <code class="font-mono text-(--ink-900)">.zip</code> proyek Anda (boleh menyertakan <code class="font-mono text-(--ink-900)">.env</code> dan lockfile):
+      </p>
 
       <UiDropzone
         :selected-file="uploadedFile"
@@ -149,6 +103,18 @@ function handleReupload() {
         @clear="handleReupload"
         @error="(msg) => (localError = msg)"
       />
+    </div>
+
+    <!-- Info pembacaan otomatis .env dari dalam arsip -->
+    <div
+      v-if="detectedEnv?.source && !uploading"
+      class="rounded-md border border-(--status-info-text)/30 bg-(--status-info-bg)/60 px-4 py-3 flex items-start gap-2.5 text-xs text-(--ink-900)"
+    >
+      <Info class="h-4 w-4 text-(--status-info-text) shrink-0 mt-0.5" aria-hidden="true" />
+      <p class="leading-relaxed">
+        Konfigurasi dari <code class="font-mono font-semibold">{{ detectedEnv.source }}</code>
+        ({{ detectedEnv.vars?.length || 0 }} variabel) berhasil dibaca otomatis dan disiapkan untuk Langkah 5.
+      </p>
     </div>
 
     <!-- Panel hasil validasi -->
@@ -250,17 +216,6 @@ function handleReupload() {
       </UiButton>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <UiButton
-          v-if="uploadedVersionId"
-          variant="outline"
-          size="md"
-          :disabled="uploading"
-          @click="emit('revalidate')"
-        >
-          <RefreshCw class="h-4 w-4" aria-hidden="true" />
-          <span>Validasi ulang</span>
-        </UiButton>
-
         <UiButton
           v-if="validationResult"
           :variant="validationResult.passed ? 'subtle' : 'outline'"

@@ -5,15 +5,18 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ValidationResultResource;
 use App\Models\AppVersion;
+use App\Services\EnvFileParser;
 use App\Services\FolderValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class ValidationController extends Controller
 {
-    public function __construct(private FolderValidator $validator) {}
+    public function __construct(
+        private FolderValidator $validator,
+        private EnvFileParser $envParser,
+    ) {}
 
-    // Ambil ringkasan & detail checklist hasil validasi buat 1 versi
     public function show(Request $request, AppVersion $version): JsonResponse
     {
         if ($version->application->user_id !== $request->user()->id) {
@@ -31,11 +34,11 @@ class ValidationController extends Controller
                 'failed' => $items->where('status', 'failed')->count(),
                 'warnings' => $items->where('status', 'warning')->count(),
             ],
+            'detected_env' => $this->envParser->parseFromVersion($version),
             'items' => ValidationResultResource::collection($items),
         ], 'Hasil validasi versi');
     }
 
-    // Jalanin ulang validasi manual (misal abis aturan stack diupdate)
     public function run(Request $request, AppVersion $version): JsonResponse
     {
         if ($version->application->user_id !== $request->user()->id) {

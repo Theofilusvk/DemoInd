@@ -1,9 +1,14 @@
 export const SUBMISSION_STEPS = [
   { number: 1, title: 'Data aplikasi', subtitle: 'Nama & deskripsi' },
   { number: 2, title: 'Pilih stack', subtitle: 'Runtime proyek' },
-  { number: 3, title: 'Susunan folder', subtitle: 'Panduan & aturan' },
+  { number: 3, title: 'Aturan arsip', subtitle: 'Struktur & syarat' },
   { number: 4, title: 'Upload & validasi', subtitle: 'Cek arsip .zip' },
-  { number: 5, title: 'Environment & deploy', subtitle: 'Konfigurasi & rilis' },
+  { number: 5, title: 'Database & deploy', subtitle: 'Env & rilis' },
+];
+
+export const APPROVED_DB_ENGINES = [
+  { value: 'mysql', label: 'MySQL', defaultPort: '3306' },
+  { value: 'pgsql', label: 'PostgreSQL', defaultPort: '5432' },
 ];
 
 export const DEPLOY_PIPELINE_STEPS = [
@@ -15,12 +20,12 @@ export const DEPLOY_PIPELINE_STEPS = [
   {
     key: 'build',
     label: 'Build dependensi',
-    detail: 'Menjalankan install dependensi dan optimasi autoload.',
+    detail: 'Memasang dependensi dari lockfile dan optimasi autoload.',
   },
   {
     key: 'migrate',
-    label: 'Migrate database',
-    detail: 'Menjalankan migrasi database bila aplikasi menggunakan database.',
+    label: 'Siapkan & migrate database',
+    detail: 'Menyiapkan database MySQL/PostgreSQL dan migrasi bila aktif.',
   },
   {
     key: 'run',
@@ -91,7 +96,7 @@ export function getDefaultEnvKeysForStack(stackSlug) {
         isSecret: false,
         defaultValue: '127.0.0.1',
         placeholder: '127.0.0.1',
-        hint: 'Alamat server database aplikasi Node.js Anda.',
+        hint: 'Alamat host database MySQL atau PostgreSQL yang disetujui.',
       },
       {
         key: 'DB_PORT',
@@ -109,7 +114,7 @@ export function getDefaultEnvKeysForStack(stackSlug) {
         isSecret: false,
         defaultValue: '',
         placeholder: 'Contoh: db_api_node',
-        hint: 'Nama database yang digunakan layanan Node.js.',
+        hint: 'Nama database aplikasi Anda.',
       },
       {
         key: 'DB_USERNAME',
@@ -117,17 +122,17 @@ export function getDefaultEnvKeysForStack(stackSlug) {
         required: true,
         isSecret: false,
         defaultValue: '',
-        placeholder: 'Contoh: root atau app_user',
+        placeholder: 'Contoh: app_user',
         hint: 'Nama pengguna database.',
       },
       {
         key: 'DB_PASSWORD',
         category: 'database',
-        required: false,
+        required: true,
         isSecret: true,
         defaultValue: '',
-        placeholder: 'Kosongkan jika database tidak memakai password',
-        hint: 'Opsional. Boleh dikosongkan untuk database lokal tanpa sandi.',
+        placeholder: 'Masukkan kata sandi database (wajib)',
+        hint: 'Wajib diisi untuk keamanan koneksi database production.',
       },
     ];
   }
@@ -158,7 +163,7 @@ export function getDefaultEnvKeysForStack(stackSlug) {
       isSecret: false,
       defaultValue: '127.0.0.1',
       placeholder: '127.0.0.1 atau host database',
-      hint: 'Alamat server database MySQL/PostgreSQL aplikasi Anda.',
+      hint: 'Alamat server database MySQL atau PostgreSQL.',
     },
     {
       key: 'DB_PORT',
@@ -184,17 +189,17 @@ export function getDefaultEnvKeysForStack(stackSlug) {
       required: true,
       isSecret: false,
       defaultValue: '',
-      placeholder: 'Contoh: root atau app_user',
+      placeholder: 'Contoh: app_user',
       hint: 'Nama pengguna database yang memiliki hak akses migrasi.',
     },
     {
       key: 'DB_PASSWORD',
       category: 'database',
-      required: false,
+      required: true,
       isSecret: true,
       defaultValue: '',
-      placeholder: 'Kosongkan jika database tidak memakai password',
-      hint: 'Opsional. Boleh dikosongkan untuk MySQL lokal tanpa sandi.',
+      placeholder: 'Masukkan kata sandi database (wajib)',
+      hint: 'Wajib diisi untuk keamanan koneksi database production.',
     },
     {
       key: 'MAIL_FROM_ADDRESS',
@@ -208,11 +213,41 @@ export function getDefaultEnvKeysForStack(stackSlug) {
   ];
 }
 
-/**
- * Mengubah teks nama aplikasi menjadi slug subdomain yang aman.
- * @param {string} raw
- * @returns {string}
- */
+export function formatRuleGuideText(rule) {
+  const value = String(rule?.value ?? '');
+  if (rule?.rule_type === 'required_file') {
+    if (value.includes('*.html')) {
+      return 'Minimal 1 file HTML di root proyek (nama bebas, misal index.html atau home.html).';
+    }
+    if (value === '.env|.env.example') {
+      return 'Sertakan .env (langsung terbaca otomatis di Langkah 5) atau .env.example.';
+    }
+    if (value.includes('|')) {
+      return 'Minimal salah satu file berikut tersedia di arsip.';
+    }
+    return 'File wajib tersedia sebelum proyek dikompres ke .zip.';
+  }
+
+  if (rule?.rule_type === 'required_dir') {
+    if (value.includes('|')) {
+      return 'Minimal salah satu folder atau file entry berikut tersedia.';
+    }
+    return 'Direktori wajib tersedia di struktur arsip proyek.';
+  }
+
+  if (rule?.rule_type === 'forbidden_path') {
+    return rule.severity === 'error'
+      ? 'Tidak diperbolehkan ikut dikompres ke dalam arsip .zip.'
+      : 'Sebaiknya dikecualikan agar ukuran arsip ringan dan upload cepat.';
+  }
+
+  if (rule?.rule_type === 'max_size_mb') {
+    return `Ukuran maksimal arsip .zip adalah ${value} MB.`;
+  }
+
+  return rule?.label || '';
+}
+
 export function slugifyAppName(raw) {
   return String(raw ?? '')
     .trim()
@@ -222,10 +257,6 @@ export function slugifyAppName(raw) {
     .replace(/^-+|-+$/g, '');
 }
 
-/**
- * Validasi langkah 1: Data aplikasi.
- * @param {{ appName?: string, appDescription?: string }} input
- */
 export function validateStepOne({ appName = '', appDescription = '' } = {}) {
   const errors = {
     appName: '',
@@ -257,10 +288,6 @@ export function validateStepOne({ appName = '', appDescription = '' } = {}) {
   };
 }
 
-/**
- * Mengelompokkan daftar aturan validasi berdasarkan rule_type untuk checklist langkah 3.
- * @param {Array<{ id: string, rule_type: string, value: string | number, severity: string, label: string }>} rules
- */
 export function groupValidationRules(rules = []) {
   return {
     requiredFiles: rules.filter((r) => r.rule_type === 'required_file'),
@@ -270,10 +297,6 @@ export function groupValidationRules(rules = []) {
   };
 }
 
-/**
- * Memformat ringkasan hasil validasi sesuai format "X lulus, Y gagal, Z peringatan".
- * @param {{ passed?: number, failed?: number, warnings?: number } | null | undefined} summary
- */
 export function formatValidationSummary(summary) {
   const passed = Number(summary?.passed ?? 0);
   const failed = Number(summary?.failed ?? 0);
@@ -281,20 +304,12 @@ export function formatValidationSummary(summary) {
   return `${passed} lulus, ${failed} gagal, ${warnings} peringatan`;
 }
 
-/**
- * Validasi input environment pada langkah 5.
- * @param {Array<{ key: string, category?: string, required?: boolean }>} envKeys
- * @param {Record<string, string>} envValues
- * @param {{ useDatabase?: boolean, customEnvVars?: Array<{ id: string, key: string, value: string }> }} [options]
- */
 export function validateEnvValues(
   envKeys = [],
   envValues = {},
   { useDatabase = true, customEnvVars = [] } = {},
 ) {
-  /** @type {Record<string, string>} */
   const errors = {};
-  /** @type {Record<string, string>} */
   const customErrors = {};
 
   const activePreset = envKeys.filter((item) => useDatabase || item.category !== 'database');
