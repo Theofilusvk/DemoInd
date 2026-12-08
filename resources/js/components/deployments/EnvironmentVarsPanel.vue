@@ -1,6 +1,6 @@
 <script setup>
 import { reactive, ref, watch } from 'vue';
-import { AlertCircle, KeyRound, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-vue-next';
+import { AlertCircle, Database, KeyRound, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-vue-next';
 import { UiBadge, UiButton, UiInput } from '@/components/ui';
 import { applicationApi, extractApiError } from '@/services/applicationApi';
 import { useToastStore } from '@/stores/toast';
@@ -22,6 +22,7 @@ const showForm = ref(false);
 const editingId = ref(null);
 const editingWasSecret = ref(false);
 const saving = ref(false);
+const provisioningDb = ref(false);
 const deletingId = ref(null);
 const formError = ref('');
 
@@ -114,6 +115,28 @@ async function handleSubmit() {
   }
 }
 
+async function handleProvisionDb() {
+  if (provisioningDb.value) return;
+  provisioningDb.value = true;
+  try {
+    const res = await applicationApi.provisionDatabase(props.applicationId, 'mysql');
+    await fetchEnvVars();
+    toastStore.push({
+      title: `Database ${res.database} digenerate`,
+      description: `User ${res.username} dan kredensial DB_* telah disimpan terenkripsi.`,
+      variant: 'success',
+    });
+  } catch (err) {
+    toastStore.push({
+      title: 'Gagal generate database MySQL',
+      description: extractApiError(err, 'Pastikan MySQL server aktif.'),
+      variant: 'error',
+    });
+  } finally {
+    provisioningDb.value = false;
+  }
+}
+
 async function handleDelete(item) {
   deletingId.value = item.id;
   try {
@@ -148,10 +171,21 @@ async function handleDelete(item) {
         </UiBadge>
       </div>
 
-      <UiButton v-if="!showForm" variant="outline" size="sm" @click="openAdd">
-        <Plus class="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Tambah variabel</span>
-      </UiButton>
+      <div v-if="!showForm" class="flex flex-wrap items-center gap-1.5">
+        <UiButton
+          variant="outline"
+          size="sm"
+          :loading="provisioningDb"
+          @click="handleProvisionDb"
+        >
+          <Database class="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Generate DB MySQL</span>
+        </UiButton>
+        <UiButton variant="outline" size="sm" @click="openAdd">
+          <Plus class="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Tambah variabel</span>
+        </UiButton>
+      </div>
     </div>
 
     <form

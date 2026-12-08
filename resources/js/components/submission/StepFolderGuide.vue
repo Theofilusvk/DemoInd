@@ -8,6 +8,7 @@ import {
   FileCode2,
   FolderCheck,
   HardDrive,
+  Image,
   Info,
 } from 'lucide-vue-next';
 import { UiBadge, UiButton, UiCard, UiFileTree } from '@/components/ui';
@@ -174,6 +175,20 @@ const groupedRules = computed(() => groupValidationRules(props.validationRules))
             </span>
             <span class="font-mono font-semibold text-(--ink-900) tabular-nums shrink-0">
               &lt;= {{ groupedRules.maxSizeRule.value }} MB
+            </span>
+          </div>
+
+          <!-- Batas aset gambar + optimasi otomatis -->
+          <div
+            v-if="groupedRules.maxImageRule"
+            class="rounded-md border border-(--border) bg-[#f7f9ef] px-4 py-3 flex items-center justify-between gap-3 text-xs"
+          >
+            <span class="inline-flex items-center gap-2 font-medium text-(--ink-900)">
+              <Image class="h-4 w-4 text-(--ink-700)" aria-hidden="true" />
+              <span>{{ formatRuleGuideText(groupedRules.maxImageRule) }}</span>
+            </span>
+            <span class="font-mono font-semibold text-(--ink-900) tabular-nums shrink-0">
+              &lt;= {{ groupedRules.maxImageRule.value }} KB
             </span>
           </div>
         </aside>

@@ -10,6 +10,7 @@ use App\Models\AppVersion;
 use App\Services\VersionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use RuntimeException;
 
 class VersionController extends Controller
 {
@@ -28,7 +29,13 @@ class VersionController extends Controller
         if ($application->user_id !== $request->user()->id) {
             return $this->fail('Akses ditolak', 403);
         }
-        $version = $this->service->upload($application, $request->file('file'), $request->validated());
+
+        try {
+            $version = $this->service->upload($application, $request->file('file'), $request->validated());
+        } catch (RuntimeException $e) {
+            return $this->fail($e->getMessage(), 422);
+        }
+
         return $this->ok(new AppVersionResource($version), 'Versi aplikasi berhasil diupload & diekstrak', 201);
     }
 

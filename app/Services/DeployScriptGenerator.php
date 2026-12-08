@@ -69,6 +69,7 @@ class DeployScriptGenerator
         $dbMigrateBlock = match (true) {
             ! $hasDb => "echo '==> Melewati migrasi (aplikasi tanpa database)'",
             $slug === 'nodejs' => "echo '==> Database terkonfigurasi: jalankan migrasi ORM bila ada (misal npx prisma migrate deploy)'",
+            $slug === 'php-native' => "echo '==> Database terkonfigurasi: impor file .sql ke MySQL atau phpMyAdmin jika dibutuhkan'",
             default => "echo '==> Menjalankan migrasi database...'\nphp artisan migrate --force",
         };
 
@@ -113,6 +114,80 @@ class DeployScriptGenerator
         ];
     }
 
+    public function generateDockerfile(Application $app, ?AppVersion $version = null): string
+    {
+        $app->loadMissing(['stack', 'currentVersion']);
+        $slug = $app->stack?->slug ?: 'default';
+        $verTag = $version?->version ?: ($app->currentVersion?->version ?: 'v1.0.0');
+
+        $header = implode("\n", [
+            "# syntax=docker/dockerfile:1",
+            "# DemoInd Auto-Generated Dockerfile ({$app->name} / {$verTag})",
+            "# Jalankan container dengan batas sumber daya aman:",
+            "# docker run -d --name {$app->slug} --cpus=0.5 --memory=512m -p 8080:80 --env-file .env {$app->slug}:{$verTag}",
+            '',
+        ]);
+
+        $body = match ($slug) {
+            'laravel' => <<<'DOCKER'
+FROM php:8.3-fpm-alpine
+RUN apk add --no-cache nginx libpng-dev libjpeg-turbo-dev libwebp-dev freetype-dev libzip-dev postgresql-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install -j$(nproc) gd zip pdo_mysql pdo_pgsql opcache
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+WORKDIR /var/www/html
+COPY . .
+RUN --mount=type=cache,target=/tmp/composer-cache \
+    COMPOSER_CACHE_DIR=/tmp/composer-cache composer install --no-dev --optimize-autoloader --no-interaction \
+    && chown -R www-data:www-data storage bootstrap/cache
+EXPOSE 80
+CMD ["php-fpm", "-F"]
+DOCKER,
+            'php-native' => <<<'DOCKER'
+FROM php:8.3-fpm-alpine
+RUN apk add --no-cache nginx libpng-dev libjpeg-turbo-dev libwebp-dev freetype-dev postgresql-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install -j$(nproc) gd pdo_mysql pdo_pgsql opcache
+WORKDIR /var/www/html
+COPY . .
+RUN chown -R www-data:www-data /var/www/html
+EXPOSE 80
+CMD ["php-fpm", "-F"]
+DOCKER,
+            'nodejs' => <<<'DOCKER'
+FROM node:20-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi
+COPY . .
+USER node
+EXPOSE 3000
+CMD ["npm", "start"]
+DOCKER,
+            'vue', 'react' => <<<'DOCKER'
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    if [ -f package-lock.json ]; then npm ci; else npm install; fi
+COPY . .
+RUN npm run build
+
+FROM nginx:1.27-alpine
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80
+DOCKER,
+            default => <<<'DOCKER'
+FROM nginx:1.27-alpine
+COPY . /usr/share/nginx/html
+EXPOSE 80
+DOCKER,
+        };
+
+        return str_replace(["\r\n", "\r"], "\n", $header . $body . "\n");
+    }
+
     private function buildVpsGuide(
         Application $app,
         string $slug,
@@ -123,6 +198,7 @@ class DeployScriptGenerator
     ): array {
         $isStatic = in_array($slug, ['react', 'vue', 'static-html', 'static-vite'], true);
         $isNode = $slug === 'nodejs';
+        $isPhpNative = $slug === 'php-native';
 
         if ($isNode) {
             $prerequisites = [
@@ -136,6 +212,12 @@ class DeployScriptGenerator
                 'Ubuntu 22.04+ / Debian VPS dengan akses sudo',
                 'Nginx web server terpasang',
                 $slug === 'static-html' ? 'Tanpa build step (HTML/CSS/JS murni)' : 'Node.js 20+ untuk menjalankan npm run build',
+            ];
+        } elseif ($isPhpNative) {
+            $prerequisites = [
+                'Ubuntu 22.04+ VPS dengan akses sudo',
+                'Nginx + PHP 8.3 FPM terpasang (Composer opsional)',
+                $hasDb ? 'MySQL / MariaDB server berjalan & database sudah dibuat' : 'Tanpa database (mode non-DB aktif)',
             ];
         } else {
             $prerequisites = [
@@ -207,6 +289,7 @@ class DeployScriptGenerator
     ): array {
         $isStatic = in_array($slug, ['react', 'vue', 'static-html', 'static-vite'], true);
         $isNode = $slug === 'nodejs';
+        $isPhpNative = $slug === 'php-native';
 
         $prerequisites = [
             'Akun cPanel / DirectAdmin dengan akses File Manager',
@@ -221,7 +304,7 @@ class DeployScriptGenerator
         $steps = [
             [
                 'title' => "Upload & ekstrak arsip ({$verTag}) di File Manager",
-                'command' => $isStatic ? 'public_html/' : "apps/{$app->slug}/",
+                'command' => ($isStatic || $isPhpNative) ? 'public_html/' : "apps/{$app->slug}/",
                 'note' => 'Buka File Manager cPanel, upload file .zip, lalu klik Extract.',
             ],
         ];
@@ -231,6 +314,12 @@ class DeployScriptGenerator
                 'title' => 'Buat aplikasi di menu Setup Node.js App',
                 'command' => "Application root: apps/{$app->slug} · Startup file: src/index.js",
                 'note' => 'Pilih Node.js 20, isi environment variables dari .env, lalu klik Run NPM Install & Start App.',
+            ];
+        } elseif ($isPhpNative) {
+            $steps[] = [
+                'title' => 'Sesuaikan file .env / koneksi database PHP',
+                'command' => "Document Root -> /home/USER/public_html ({$appUrl})",
+                'note' => 'Pastikan file PHP utama Anda dapat mengakses kredensial DB dari .env atau file config/koneksi.php.',
             ];
         } elseif (! $isStatic) {
             $steps[] = [
@@ -254,7 +343,9 @@ class DeployScriptGenerator
         if ($hasDb && ! $isStatic) {
             $steps[] = [
                 'title' => 'Sinkronkan kredensial database',
-                'command' => $isNode ? 'Sesuaikan DB_* di Setup Node.js App' : 'php artisan migrate --force',
+                'command' => $isNode
+                    ? 'Sesuaikan DB_* di Setup Node.js App'
+                    : ($isPhpNative ? 'Impor berkas .sql melalui phpMyAdmin' : 'php artisan migrate --force'),
                 'note' => 'Cocokkan nilai DB_DATABASE, DB_USERNAME, DB_PASSWORD dengan user dari MySQL Database Wizard.',
             ];
         }

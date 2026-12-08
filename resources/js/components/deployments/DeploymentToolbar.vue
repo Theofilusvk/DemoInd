@@ -1,6 +1,7 @@
 <script setup>
+import { computed } from 'vue';
 import { Plus, Search, X } from 'lucide-vue-next';
-import { UiButton } from '@/components/ui';
+import { UiBadge, UiButton } from '@/components/ui';
 import { DEPLOYMENT_STATUS_ORDER } from '@/utils/deploymentHelpers';
 
 const props = defineProps({
@@ -20,6 +21,10 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
+  maxApps: {
+    type: Number,
+    default: 3,
+  },
 });
 
 const emit = defineEmits([
@@ -27,6 +32,8 @@ const emit = defineEmits([
   'update:statusFilter',
   'go-submission',
 ]);
+
+const quotaReached = computed(() => props.totalCount >= props.maxApps);
 
 const STATUS_LABELS = {
   all: 'Semua',
@@ -43,9 +50,14 @@ const STATUS_LABELS = {
   <div class="space-y-4">
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
       <div class="space-y-1">
-        <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-(--ink-900)">
-          Daftar Deployment
-        </h1>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-(--ink-900)">
+            Daftar Deployment
+          </h1>
+          <UiBadge :variant="quotaReached ? 'warning' : 'neutral'" mono>
+            Kuota: {{ totalCount }}/{{ maxApps }} aplikasi
+          </UiBadge>
+        </div>
         <p class="text-sm text-(--ink-500)">
           Pantau status aplikasi, baca log deployment, unggah rilis baru, atau kembalikan ke versi sebelumnya.
         </p>
@@ -54,6 +66,12 @@ const STATUS_LABELS = {
       <UiButton
         variant="primary"
         size="md"
+        :disabled="quotaReached"
+        :title="
+          quotaReached
+            ? `Kuota maksimal ${maxApps} aplikasi tercapai. Hapus salah satu draft/aplikasi terlebih dahulu.`
+            : 'Buat dan deploy aplikasi baru'
+        "
         @click="emit('go-submission')"
       >
         <Plus class="h-4 w-4" aria-hidden="true" />

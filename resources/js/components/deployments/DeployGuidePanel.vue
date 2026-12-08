@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import {
   AlertCircle,
   Check,
+  Container,
   Copy,
   Download,
   FileCode2,
@@ -41,9 +42,12 @@ const guideData = ref(null);
 const loading = ref(false);
 const loadError = ref('');
 const copiedScript = ref(false);
+const copiedDockerfile = ref(false);
 const copiedStepIndex = ref(-1);
 const downloadingScript = ref(false);
 const downloadingGuide = ref(false);
+const downloadingDockerfile = ref(false);
+const showDockerfile = ref(false);
 
 const activeGuide = computed(() => guideData.value?.guides?.[activeTarget.value] ?? null);
 
@@ -92,6 +96,41 @@ async function copyScript() {
     }, 1800);
   } catch {
     copiedScript.value = false;
+  }
+}
+
+async function copyDockerfile() {
+  const content = guideData.value?.dockerfile_preview;
+  if (!content) return;
+  try {
+    await navigator.clipboard?.writeText(content);
+    copiedDockerfile.value = true;
+    setTimeout(() => {
+      copiedDockerfile.value = false;
+    }, 1800);
+  } catch {
+    copiedDockerfile.value = false;
+  }
+}
+
+async function handleDownloadDockerfile() {
+  downloadingDockerfile.value = true;
+  try {
+    const { blob, filename } = await applicationApi.downloadDockerfile(props.applicationId);
+    triggerBlobDownload(blob, filename);
+    toastStore.push({
+      title: 'Dockerfile diunduh',
+      description: 'Gunakan docker build & docker run sesuai komentar batas resource pada berkas.',
+      variant: 'success',
+    });
+  } catch (err) {
+    toastStore.push({
+      title: 'Gagal mengunduh Dockerfile',
+      description: extractApiError(err, 'Coba beberapa saat lagi.'),
+      variant: 'error',
+    });
+  } finally {
+    downloadingDockerfile.value = false;
   }
 }
 
@@ -277,6 +316,47 @@ async function handleDownloadGuide() {
         <p class="text-[11px] text-(--ink-500)">
           Pratinjau menyamarkan variabel <em>secret</em> menjadi <code class="font-mono">********</code>. Nilai asli terisi otomatis pada berkas hasil <strong>Unduh .sh</strong>.
         </p>
+      </div>
+
+      <!-- Pratinjau & Unduh Dockerfile container -->
+      <div v-if="guideData.dockerfile_preview" class="rounded-md border border-(--border) bg-(--card) p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold text-(--ink-900) hover:underline underline-offset-2 cursor-pointer"
+            @click="showDockerfile = !showDockerfile"
+          >
+            <Container class="h-3.5 w-3.5 text-(--ink-700)" aria-hidden="true" />
+            <span>{{ showDockerfile ? 'Sembunyikan Dockerfile' : 'Lihat Dockerfile (Container)' }}</span>
+          </button>
+
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              class="h-7 px-2 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-500) transition-colors cursor-pointer"
+              @click="copyDockerfile"
+            >
+              <Check v-if="copiedDockerfile" class="h-3.5 w-3.5 text-(--status-success-text)" aria-hidden="true" />
+              <Copy v-else class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{{ copiedDockerfile ? 'Tersalin' : 'Salin Dockerfile' }}</span>
+            </button>
+
+            <UiButton
+              variant="outline"
+              size="sm"
+              :loading="downloadingDockerfile"
+              @click="handleDownloadDockerfile"
+            >
+              <Download class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Unduh Dockerfile</span>
+            </UiButton>
+          </div>
+        </div>
+
+        <pre
+          v-if="showDockerfile"
+          class="rounded-md border border-(--ink-900) bg-(--terminal-bg) text-(--terminal-text) p-3.5 max-h-56 overflow-auto font-mono text-[11px] leading-5"
+        >{{ guideData.dockerfile_preview }}</pre>
       </div>
 
       <!-- Panduan langkah demi langkah -->

@@ -44,6 +44,14 @@ const confirmMeta = computed(() => {
       confirmVariant: 'danger',
     };
   }
+  if (action === 'delete') {
+    return {
+      title: `Hapus ${deployment.name}?`,
+      description: `Draft/aplikasi ${deployment.name} beserta riwayat versi dan environment-nya akan dihapus permanen untuk membebaskan kuota akun Anda.`,
+      confirmLabel: 'Ya, hapus aplikasi',
+      confirmVariant: 'danger',
+    };
+  }
   return {
     title: `Rollback ${deployment.name} ke ${targetVersion}?`,
     description: `Aplikasi akan dikembalikan dari ${deployment.active_version} ke versi ${targetVersion}, skrip deploy diperbarui, dan log rollback dicatat.`,
@@ -86,6 +94,16 @@ function requestStop(deployment) {
   };
 }
 
+function requestDelete(deployment) {
+  confirmState.value = {
+    open: true,
+    action: 'delete',
+    deployment,
+    targetVersion: null,
+    targetVersionId: null,
+  };
+}
+
 function closeConfirm() {
   confirmState.value = {
     open: false,
@@ -112,6 +130,25 @@ async function handleConfirmAction() {
     } else {
       toastStore.push({
         title: 'Gagal menghentikan aplikasi',
+        description: res.message || 'Silakan coba beberapa saat lagi.',
+        variant: 'error',
+      });
+    }
+    return;
+  }
+
+  if (action === 'delete') {
+    const res = await deploymentsStore.deleteApplication(deployment.id);
+    closeConfirm();
+    if (res.ok) {
+      toastStore.push({
+        title: `${deployment.name} dihapus`,
+        description: 'Aplikasi dihapus dan kuota akun Anda telah dibebaskan.',
+        variant: 'info',
+      });
+    } else {
+      toastStore.push({
+        title: 'Gagal menghapus aplikasi',
         description: res.message || 'Silakan coba beberapa saat lagi.',
         variant: 'error',
       });
@@ -180,6 +217,7 @@ async function handleUploadVersion({ id, file, version, note, onProgress }) {
       :status-filter="deploymentsStore.statusFilter"
       :status-counts="deploymentsStore.statusCounts"
       :total-count="deploymentsStore.items.length"
+      :max-apps="3"
       @update:search-query="(val) => (deploymentsStore.searchQuery = val)"
       @update:status-filter="(val) => (deploymentsStore.statusFilter = val)"
       @go-submission="emit('go-submission')"
@@ -213,6 +251,7 @@ async function handleUploadVersion({ id, file, version, note, onProgress }) {
       @upload="openUpload"
       @rollback="requestRollback"
       @stop="requestStop"
+      @delete="requestDelete"
       @go-submission="emit('go-submission')"
       @reset-filters="deploymentsStore.resetFilters()"
     />

@@ -10,6 +10,7 @@ import {
   Lock,
   Plus,
   Rocket,
+  Sparkles,
   Trash2,
 } from 'lucide-vue-next';
 import { UiBadge, UiButton, UiCard, UiInput } from '@/components/ui';
@@ -73,6 +74,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  provisioningDb: {
+    type: Boolean,
+    default: false,
+  },
   deployStageIndex: {
     type: Number,
     default: -1,
@@ -87,6 +92,7 @@ const emit = defineEmits([
   'add-custom-env',
   'update-custom-env',
   'remove-custom-env',
+  'provision-db',
   'prev',
   'deploy',
 ]);
@@ -229,6 +235,25 @@ function stepStatus(index) {
             <span class="text-xs font-semibold text-(--ink-900)">{{ engine.label }}</span>
             <span class="font-mono text-[11px] text-(--ink-500)">Port {{ engine.defaultPort }}</span>
           </button>
+        </div>
+
+        <div
+          v-if="dbEngine === 'mysql'"
+          class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-md border border-(--border) bg-[#fafbf5] px-3.5 py-2.5"
+        >
+          <p class="text-xs text-(--ink-700) leading-relaxed">
+            Belum membuat database? DemoInd dapat membuat skema MySQL, user, dan password acak langsung di server lokal.
+          </p>
+          <UiButton
+            variant="outline"
+            size="sm"
+            class="shrink-0"
+            :loading="provisioningDb"
+            @click="emit('provision-db')"
+          >
+            <Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Generate Database MySQL Otomatis</span>
+          </UiButton>
         </div>
       </div>
     </div>

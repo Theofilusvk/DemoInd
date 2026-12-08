@@ -14,7 +14,7 @@ const props = defineProps({
 const emit = defineEmits(['changed']);
 const toastStore = useToastStore();
 
-const RULE_TYPES = ['required_file', 'required_dir', 'forbidden_path', 'max_size_mb', 'allowed_ext'];
+const RULE_TYPES = ['required_file', 'required_dir', 'forbidden_path', 'max_size_mb', 'max_image_size_kb', 'allowed_ext'];
 
 const showForm = ref(false);
 const editingId = ref(null);

@@ -1,0 +1,71 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: demoind-app
+    ports:
+      - "8080:80"
+    environment:
+      APP_NAME: DemoInd
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: http://localhost:8080
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: demoind
+      DB_USERNAME: demoind
+      DB_PASSWORD: demoind_secret
+    depends_on:
+      - mysql
+    volumes:
+      - app_storage:/var/www/html/storage/app
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.0
+    container_name: demoind-mysql
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_DATABASE: demoind
+      MYSQL_USER: demoind
+      MYSQL_PASSWORD: demoind_secret
+      MYSQL_ROOT_PASSWORD: root_secret
+    volumes:
+      - mysql_data:/var/lib/mysql
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: demoind-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: demoind
+      POSTGRES_USER: demoind
+      POSTGRES_PASSWORD: demoind_secret
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+    restart: unless-stopped
+
+volumes:
+  app_storage:
+  mysql_data:
+  postgres_data:

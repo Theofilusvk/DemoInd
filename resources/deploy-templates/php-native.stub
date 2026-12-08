@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# DemoInd Auto-Generated Deploy Script (PHP Native / Basic PHP)
+# Aplikasi : {{APP_NAME}} ({{APP_SLUG}})
+# Versi    : {{VERSION}}
+# Target   : {{TARGET}}
+# URL      : {{APP_URL}}
+# Dibuat   : {{GENERATED_AT}}
+
+SRC_DIR="${SRC_DIR:-$(pwd)}"
+DEPLOY_DIR="${DEPLOY_DIR:-{{DEPLOY_DIR}}}"
+
+echo "==> [1/5] Menyiapkan direktori rilis di $DEPLOY_DIR..."
+mkdir -p "$DEPLOY_DIR"
+rsync -a --delete --exclude '.git' "$SRC_DIR"/ "$DEPLOY_DIR"/
+cd "$DEPLOY_DIR"
+
+echo "==> [2/5] Menulis file .env..."
+cat <<'DEMOIN_ENV' > .env
+{{ENV_BLOCK}}
+DEMOIN_ENV
+
+if [ -f composer.json ] && command -v composer >/dev/null 2>&1; then
+  echo "==> [3/5] Memasang dependensi Composer opsional..."
+  composer install --no-dev --optimize-autoloader --no-interaction
+else
+  echo "==> [3/5] Tanpa composer.json (mode PHP Native murni)"
+fi
+
+echo "==> [4/5] Informasi database..."
+{{DB_MIGRATE_BLOCK}}
+
+echo "==> [5/5] Mengatur permission & reload Nginx..."
+find "$DEPLOY_DIR" -type d -exec chmod 755 {} +
+find "$DEPLOY_DIR" -type f -exec chmod 644 {} +
+if command -v nginx >/dev/null 2>&1; then
+  sudo nginx -t && sudo systemctl reload nginx
+fi
+
+echo "==> Selesai! {{APP_NAME}} ({{VERSION}}) siap diakses di {{APP_URL}}"

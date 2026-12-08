@@ -174,6 +174,27 @@ export const applicationApi = {
     };
   },
 
+  async downloadDockerfile(appId, { versionId = null } = {}) {
+    const params = {};
+    if (versionId) params.version_id = versionId;
+    const response = await http.get(`/applications/${appId}/dockerfile/download`, {
+      params,
+      responseType: 'blob',
+    });
+    return {
+      blob: response.data,
+      filename: parseDownloadFilename(
+        response.headers?.['content-disposition'],
+        'Dockerfile',
+      ),
+    };
+  },
+
+  async provisionDatabase(appId, engine = 'mysql') {
+    const { data } = await http.post(`/applications/${appId}/provision-database`, { engine });
+    return data.data;
+  },
+
   async listDeployments(appId) {
     const { data } = await http.get(`/applications/${appId}/deployments`);
     return data.data ?? { items: [], latest_logs: [] };

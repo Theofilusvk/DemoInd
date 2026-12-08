@@ -6,6 +6,7 @@ use App\Models\Application;
 use App\Models\AppVersion;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class VersionService
@@ -13,6 +14,7 @@ class VersionService
     public function __construct(
         private ArchiveService $archive,
         private FolderValidator $validator,
+        private ImageOptimizerService $imageOptimizer,
     ) {}
 
     public function listByApplication(Application $app): Collection
@@ -26,6 +28,9 @@ class VersionService
         $timestamp = now()->format('Ymd_His') . '_' . Str::lower(Str::random(4));
         $storedPath = $this->archive->store($file, $app, $timestamp);
         $extractedPath = $this->archive->extract($storedPath);
+
+        $resolvedRoot = $this->validator->resolveRoot(Storage::disk('local')->path($extractedPath));
+        $this->imageOptimizer->optimize($resolvedRoot);
 
         $version = $app->versions()->create([
             'version' => $data['version'],

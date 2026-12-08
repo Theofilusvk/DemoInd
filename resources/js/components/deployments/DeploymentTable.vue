@@ -6,6 +6,7 @@ import {
   FolderGit2,
   RotateCcw,
   Square,
+  Trash2,
   Upload,
 } from 'lucide-vue-next';
 import { UiButton, UiTable } from '@/components/ui';
@@ -36,6 +37,7 @@ const emit = defineEmits([
   'upload',
   'rollback',
   'stop',
+  'delete',
   'go-submission',
   'reset-filters',
 ]);
@@ -181,6 +183,18 @@ function stripProtocol(url) {
         >
           <Square class="h-3 w-3" aria-hidden="true" />
           <span>Hentikan</span>
+        </button>
+
+        <button
+          type="button"
+          :aria-label="`Hapus ${row.name}`"
+          :disabled="actionLoadingId === row.id"
+          :title="`Hapus ${row.status === 'draft' ? 'draft ' : ''}${row.name} dari daftar`"
+          class="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-(--status-error-text)/35 bg-(--card) text-xs font-medium text-(--status-error-text) hover:bg-(--status-error-bg) whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          @click="emit('delete', row)"
+        >
+          <Trash2 class="h-3 w-3" aria-hidden="true" />
+          <span>Hapus</span>
         </button>
       </div>
     </template>

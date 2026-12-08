@@ -14,24 +14,27 @@ use App\Http\Controllers\Api\DeploymentController;
 
 
 
-Route::apiResource('stacks.rules', StackRuleController::class)
-    ->shallow()
-    ->except(['show']);
+// Read-only publik untuk referensi stack, aturan, dan panduan folder
+Route::get('stacks', [StackController::class, 'index']);
+Route::get('stacks/{stack}', [StackController::class, 'show']);
+Route::get('stacks/{stack}/template', [StackController::class, 'template']);
+Route::get('stacks/{stack}/rules', [StackRuleController::class, 'index']);
+Route::get('stacks/{stack}/folder-guides', [StackFolderGuideController::class, 'index']);
 
-Route::apiResource('stacks.folder-guides', StackFolderGuideController::class)
-    //buat nyari pemilik stack nya
-    ->shallow()
-
-    ->except(['show']);
-
+// Endpoint admin terkunci autentikasi Sanctum + role admin
+Route::middleware(['auth:sanctum', 'admin'])->group(function () {
+    Route::apiResource('stacks', StackController::class)->only(['store', 'update', 'destroy']);
+    Route::apiResource('stacks.rules', StackRuleController::class)
+        ->shallow()
+        ->only(['store', 'update', 'destroy']);
+    Route::apiResource('stacks.folder-guides', StackFolderGuideController::class)
+        ->shallow()
+        ->only(['store', 'update', 'destroy']);
+});
 
 Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
-
-// udh ambil semua get/post/put/delete
-Route::get('stacks/{stack}/template', [StackController::class, 'template']);
-Route::apiResource('stacks', StackController::class);
 
 
 // Auth Controller
@@ -57,10 +60,12 @@ Route::middleware('auth:sanctum')->group(function () {
     // Validasi struktur folder hasil ekstrak ZIP
     Route::get('versions/{version}/validations', [ValidationController::class, 'show']);
     Route::post('versions/{version}/validate', [ValidationController::class, 'run']);
-    // Generator skrip deploy, panduan, & lifecycle deployment
+    // Generator skrip deploy, panduan, Dockerfile, database, & lifecycle deployment
     Route::get('applications/{application}/deploy-guide', [DeploymentController::class, 'guide']);
     Route::get('applications/{application}/deploy-script/download', [DeploymentController::class, 'downloadScript']);
     Route::get('applications/{application}/deploy-guide/download', [DeploymentController::class, 'downloadGuide']);
+    Route::get('applications/{application}/dockerfile/download', [DeploymentController::class, 'downloadDockerfile']);
+    Route::post('applications/{application}/provision-database', [DeploymentController::class, 'provisionDatabase']);
     Route::get('applications/{application}/deployments', [DeploymentController::class, 'index']);
     Route::post('applications/{application}/deployments', [DeploymentController::class, 'store']);
     Route::post('applications/{application}/deployments/stop', [DeploymentController::class, 'stop']);

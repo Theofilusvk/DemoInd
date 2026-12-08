@@ -119,6 +119,8 @@ async function ensureDraftApplication() {
   };
 
   if (wizardStore.draftApplicationId) {
+    const updated = await deploymentsStore.updateApplication(wizardStore.draftApplicationId, payload);
+    return updated;
     return deploymentsStore.updateApplication(wizardStore.draftApplicationId, payload);
   }
 
@@ -183,11 +185,42 @@ async function handleUploadFile(rawFile) {
   }
 }
 
+async function handleRevalidate() {
+  if (!wizardStore.uploadedVersionId || uploadingVersion.value) return;
+  uploadingVersion.value = true;
+  uploadError.value = '';
+  try {
+    const validation = await applicationApi.runValidation(wizardStore.uploadedVersionId);
+    wizardStore.setValidationResult(validation);
+    await deploymentsStore.fetchDeployments(true);
+    toastStore.push({
+      title: validation.passed ? 'Validasi ulang lulus' : 'Validasi ulang menemukan kegagalan',
+      variant: validation.passed ? 'success' : 'warning',
+    });
+  } catch (err) {
+    toastStore.push({
+      title: 'Gagal menjalankan validasi ulang',
+      description: extractApiError(err, 'Coba beberapa saat lagi.'),
+      variant: 'error',
+    });
+  } finally {
+    uploadingVersion.value = false;
+  }
+}
+
 function handleStepperSelect(stepNumber) {
   if (wizardStore.deploying || uploadingVersion.value) return;
   if (stepNumber <= wizardStore.maxReachedStep) {
     wizardStore.setStep(stepNumber);
   }
+}
+
+function handleTemplateDownloaded(fileName) {
+  toastStore.push({
+    title: 'Template folder berhasil diunduh',
+    description: `Berkas ${fileName} siap diekstrak sebagai panduan struktur proyek Anda.`,
+    variant: 'success',
+  });
 }
 
 function handleResetDraft() {
@@ -213,6 +246,7 @@ async function handleDeploy() {
   try {
     for (let i = 0; i < DEPLOY_PIPELINE_STEPS.length; i += 1) {
       wizardStore.deployStageIndex = i;
+      await new Promise((resolve) => setTimeout(resolve, 160));
       await new Promise((resolve) => setTimeout(resolve, 140));
     }
 
@@ -250,6 +284,7 @@ async function handleDeploy() {
       }))
       .filter((entry) => /^[A-Z][A-Z0-9_]*$/.test(entry.key));
 
+    const allEntries = [...presetEntries, ...customEntries];
     const mergedMap = new Map();
     for (const entry of [...presetEntries, ...dbConnectionEntries, ...customEntries]) {
       mergedMap.set(entry.key, entry);
@@ -306,6 +341,8 @@ async function handleDeploy() {
         failedEnvCount > 0
           ? `${savedEnvCount} env var tersimpan, ${failedEnvCount} gagal.`
           : deployedRes.ok
+            ? `Stack ${stackName} · ${savedEnvCount} env var tersimpan. Skrip & panduan deploy siap di panel Detail.`
+            : deployedRes.message || `Aplikasi tersimpan sebagai draft.`,
             ? `Stack ${stackName} · ${savedEnvCount} env var tersimpan. Skrip & panduan deploy siap di halaman Detail.`
             : deployedRes.message || 'Aplikasi tersimpan sebagai draft.',
       variant: !deployedRes.ok || failedEnvCount > 0 ? 'warning' : 'success',
@@ -332,6 +369,7 @@ async function handleDeploy() {
           Submission Aplikasi Baru
         </h1>
         <p class="text-sm text-(--ink-500)">
+          Ikuti 5 langkah terpandu dari penyiapan struktur folder, upload ZIP nyata, hingga konfigurasi environment aplikasi Anda.
           Ikuti 5 langkah terpandu dari pengenalan arsip ZIP hingga konfigurasi database dan rilis aplikasi Anda.
         </p>
       </div>
@@ -391,11 +429,13 @@ async function handleDeploy() {
     <StepFolderGuide
       v-else-if="wizardStore.currentStep === 3"
       :app-name="wizardStore.appName"
+      :stack-id="chosenStack?.id ?? null"
       :stack-slug="wizardStore.selectedStackSlug"
       :stack-name="chosenStack?.name || ''"
       :folder-guides="folderGuides"
       :validation-rules="validationRules"
       :loading="loadingReference"
+      @downloaded="handleTemplateDownloaded"
       @prev="wizardStore.setStep(2)"
       @next="wizardStore.setStep(4)"
     />
@@ -406,11 +446,13 @@ async function handleDeploy() {
       :stack-slug="wizardStore.selectedStackSlug"
       :uploaded-file="wizardStore.uploadedFile"
       :validation-result="wizardStore.validationResult"
+      :uploaded-version-id="wizardStore.uploadedVersionId"
       :uploaded-version-tag="wizardStore.uploadedVersionTag"
       :uploading="uploadingVersion"
       :progress="uploadProgress"
       :upload-error="uploadError"
       @upload-file="handleUploadFile"
+      @revalidate="handleRevalidate"
       @reset-upload="wizardStore.clearValidation()"
       @prev="wizardStore.setStep(3)"
       @next="wizardStore.setStep(5)"

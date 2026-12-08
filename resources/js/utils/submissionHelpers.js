@@ -137,6 +137,65 @@ export function getDefaultEnvKeysForStack(stackSlug) {
     ];
   }
 
+  if (/php-native/.test(normalized)) {
+    return [
+      {
+        key: 'APP_NAME',
+        category: 'app',
+        required: true,
+        isSecret: false,
+        defaultValue: '',
+        placeholder: 'Contoh: Web Profil PHP',
+        hint: 'Nama aplikasi PHP Native Anda.',
+      },
+      {
+        key: 'DB_HOST',
+        category: 'database',
+        required: true,
+        isSecret: false,
+        defaultValue: '127.0.0.1',
+        placeholder: '127.0.0.1',
+        hint: 'Alamat server database MySQL atau PostgreSQL.',
+      },
+      {
+        key: 'DB_PORT',
+        category: 'database',
+        required: true,
+        isSecret: false,
+        defaultValue: '3306',
+        placeholder: '3306',
+        hint: 'Port koneksi database (3306 untuk MySQL, 5432 untuk PostgreSQL).',
+      },
+      {
+        key: 'DB_DATABASE',
+        category: 'database',
+        required: true,
+        isSecret: false,
+        defaultValue: '',
+        placeholder: 'Contoh: db_web_php',
+        hint: 'Nama database MySQL atau PostgreSQL.',
+      },
+      {
+        key: 'DB_USERNAME',
+        category: 'database',
+        required: true,
+        isSecret: false,
+        defaultValue: '',
+        placeholder: 'Contoh: u_app_1',
+        hint: 'Username koneksi database.',
+      },
+      {
+        key: 'DB_PASSWORD',
+        category: 'database',
+        required: true,
+        isSecret: true,
+        defaultValue: '',
+        placeholder: 'Masukkan kata sandi database (wajib)',
+        hint: 'Wajib diisi untuk keamanan koneksi database production.',
+      },
+    ];
+  }
+
   return [
     {
       key: 'APP_NAME',
@@ -219,6 +278,9 @@ export function formatRuleGuideText(rule) {
     if (value.includes('*.html')) {
       return 'Minimal 1 file HTML di root proyek (nama bebas, misal index.html atau home.html).';
     }
+    if (value.includes('*.php')) {
+      return 'Minimal 1 file PHP di root proyek (nama bebas, misal index.php atau home.php).';
+    }
     if (value === '.env|.env.example') {
       return 'Sertakan .env (langsung terbaca otomatis di Langkah 5) atau .env.example.';
     }
@@ -243,6 +305,10 @@ export function formatRuleGuideText(rule) {
 
   if (rule?.rule_type === 'max_size_mb') {
     return `Ukuran maksimal arsip .zip adalah ${value} MB.`;
+  }
+
+  if (rule?.rule_type === 'max_image_size_kb') {
+    return `Batas maksimal ukuran per aset gambar adalah ${value} KB (gambar besar otomatis di-resize saat upload).`;
   }
 
   return rule?.label || '';
@@ -294,6 +360,7 @@ export function groupValidationRules(rules = []) {
     requiredDirs: rules.filter((r) => r.rule_type === 'required_dir'),
     forbiddenPaths: rules.filter((r) => r.rule_type === 'forbidden_path'),
     maxSizeRule: rules.find((r) => r.rule_type === 'max_size_mb') || null,
+    maxImageRule: rules.find((r) => r.rule_type === 'max_image_size_kb') || null,
   };
 }
 
