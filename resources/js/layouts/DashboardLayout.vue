@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { LogOut, SlidersHorizontal } from 'lucide-vue-next';
+import { BookOpen, LogOut, SlidersHorizontal } from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
 import { useDeploymentsStore } from '@/stores/deployments';
 import { useToastStore } from '@/stores/toast';
@@ -84,6 +84,13 @@ async function handleLogout() {
         </RouterLink>
 
         <div class="flex items-center gap-3 sm:gap-4 shrink-0 min-w-0">
+          <RouterLink
+            to="/panduan"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-transparent px-2 py-1 text-xs font-medium text-(--ink-700) hover:text-(--ink-900) hover:bg-(--bg) whitespace-nowrap shrink-0 transition-colors"
+          >
+            <BookOpen class="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Panduan</span>
+          </RouterLink>
           <RouterLink
             v-if="authStore.isAdmin"
             to="/admin/stacks"

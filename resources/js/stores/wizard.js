@@ -12,6 +12,7 @@ export const useWizardStore = defineStore('wizard', () => {
   const appName = ref('');
   const appDescription = ref('');
   const selectedStackSlug = ref('laravel');
+  const laravelViews = ref(['blade']);
   const draftApplicationId = ref(null);
   const uploadedFile = ref(null);
   const uploadedVersionId = ref(null);
@@ -20,6 +21,8 @@ export const useWizardStore = defineStore('wizard', () => {
   const validationResult = ref(null);
   const useDatabase = ref(true);
   const dbEngine = ref('mysql');
+  const requestedDbName = ref('');
+  const provisionedDb = ref(null);
   const detectedEnvSource = ref(null);
   const envKeys = ref([]);
   const envValues = ref({});
@@ -35,6 +38,22 @@ export const useWizardStore = defineStore('wizard', () => {
         maxReachedStep.value = step;
       }
     }
+  }
+
+  function setLaravelViews(views) {
+    const allowed = new Set(['blade', 'vue', 'react']);
+    const normalized = Array.from(
+      new Set((Array.isArray(views) ? views : []).map((v) => String(v).toLowerCase()).filter((v) => allowed.has(v))),
+    );
+    laravelViews.value = normalized;
+  }
+
+  function setRequestedDbName(name) {
+    requestedDbName.value = String(name ?? '');
+  }
+
+  function setProvisionedDb(info) {
+    provisionedDb.value = info || null;
   }
 
   function syncEnvPresetForStack(stackSlug) {
@@ -115,6 +134,7 @@ export const useWizardStore = defineStore('wizard', () => {
     appName.value = app.name ?? '';
     appDescription.value = app.description ?? '';
     selectedStackSlug.value = app.stack_slug || 'laravel';
+    setLaravelViews(Array.isArray(app.laravel_views) && app.laravel_views.length > 0 ? app.laravel_views : ['blade']);
     syncEnvPresetForStack(selectedStackSlug.value);
     if (app.active_version && app.active_version !== '—') {
       uploadedVersionTag.value = app.active_version;
@@ -191,6 +211,7 @@ export const useWizardStore = defineStore('wizard', () => {
     appName.value = '';
     appDescription.value = '';
     selectedStackSlug.value = 'laravel';
+    laravelViews.value = ['blade'];
     draftApplicationId.value = null;
     uploadedFile.value = null;
     uploadedVersionId.value = null;
@@ -199,6 +220,8 @@ export const useWizardStore = defineStore('wizard', () => {
     validationResult.value = null;
     useDatabase.value = true;
     dbEngine.value = 'mysql';
+    requestedDbName.value = '';
+    provisionedDb.value = null;
     detectedEnvSource.value = null;
     envKeys.value = [];
     envValues.value = {};
@@ -214,6 +237,7 @@ export const useWizardStore = defineStore('wizard', () => {
     appName,
     appDescription,
     selectedStackSlug,
+    laravelViews,
     draftApplicationId,
     uploadedFile,
     uploadedVersionId,
@@ -222,6 +246,8 @@ export const useWizardStore = defineStore('wizard', () => {
     validationResult,
     useDatabase,
     dbEngine,
+    requestedDbName,
+    provisionedDb,
     detectedEnvSource,
     envKeys,
     envValues,
@@ -230,6 +256,9 @@ export const useWizardStore = defineStore('wizard', () => {
     deploying,
     deployStageIndex,
     setStep,
+    setLaravelViews,
+    setRequestedDbName,
+    setProvisionedDb,
     syncEnvPresetForStack,
     setDbEngine,
     applyDetectedEnv,

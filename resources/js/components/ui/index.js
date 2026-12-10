@@ -9,3 +9,5 @@ export { default as UiDropzone } from './UiDropzone.vue';
 export { default as UiFileTree } from './UiFileTree.vue';
 export { default as UiToastContainer } from './UiToastContainer.vue';
 export { default as UiDrawer } from './UiDrawer.vue';
+export { default as UiNotice } from './UiNotice.vue';
+export { default as GrainGradient } from './GrainGradient.vue';

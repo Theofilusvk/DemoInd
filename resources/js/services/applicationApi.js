@@ -28,7 +28,9 @@ export function extractApiError(err, fallback = 'Terjadi kesalahan saat memprose
   if (status === 401) return 'Sesi login Anda berakhir. Silakan masuk ulang.';
   if (status === 403) return 'Anda tidak memiliki izin untuk mengakses data ini.';
   if (status === 413) return 'Ukuran arsip ZIP melebihi batas maksimal 50 MB.';
-  if (status >= 500) return 'Terjadi gangguan pada server DemoInd. Coba ulangi beberapa saat lagi.';
+  if (status >= 500) {
+    return err.response.data?.message || 'Terjadi gangguan pada server DemoInd. Coba ulangi beberapa saat lagi.';
+  }
 
   const data = err.response.data;
   const firstField = data?.errors ? Object.values(data.errors)[0] : null;
@@ -190,8 +192,17 @@ export const applicationApi = {
     };
   },
 
-  async provisionDatabase(appId, engine = 'mysql') {
-    const { data } = await http.post(`/applications/${appId}/provision-database`, { engine });
+  async getDatabaseStatus(appId) {
+    const { data } = await http.get(`/applications/${appId}/database-status`);
+    return data.data;
+  },
+
+  async provisionDatabase(appId, engine = 'mysql', databaseName = '') {
+    const payload = { engine };
+    if (databaseName && String(databaseName).trim()) {
+      payload.database_name = String(databaseName).trim();
+    }
+    const { data } = await http.post(`/applications/${appId}/provision-database`, payload);
     return data.data;
   },
 

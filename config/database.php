@@ -118,6 +118,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Database Provisioner Admin Credentials (MySQL & PostgreSQL)
+    |--------------------------------------------------------------------------
+    */
+
+    'provisioner' => [
+        'mysql' => [
+            'host' => env('DB_MYSQL_ADMIN_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('DB_MYSQL_ADMIN_PORT', env('DB_PORT', '3306')),
+            'username' => env('DB_MYSQL_ADMIN_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('DB_MYSQL_ADMIN_PASSWORD', env('DB_PASSWORD', '')),
+        ],
+        'pgsql' => [
+            'host' => env('PGSQL_ADMIN_HOST', '127.0.0.1'),
+            'port' => env('PGSQL_ADMIN_PORT', '5432'),
+            'database' => env('PGSQL_ADMIN_DATABASE', 'postgres'),
+            'username' => env('PGSQL_ADMIN_USERNAME', 'postgres'),
+            'password' => env('PGSQL_ADMIN_PASSWORD', ''),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Migration Repository Table
     |--------------------------------------------------------------------------
     |

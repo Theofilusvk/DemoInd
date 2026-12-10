@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StackFolderGuideRequest extends FormRequest
 {
@@ -22,7 +22,8 @@ class StackFolderGuideRequest extends FormRequest
             'step_order' => ['required', 'integer', 'min:1'],
             'path' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'is_required' => ['sometimes', 'boolean']
+            'is_required' => ['sometimes', 'boolean'],
+            'view_scope' => ['nullable', Rule::in(['blade', 'vue', 'react', 'js'])],
         ];
     }
 }

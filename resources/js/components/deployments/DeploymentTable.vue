@@ -4,13 +4,10 @@ import {
   ExternalLink,
   FileText,
   FolderGit2,
-  RotateCcw,
-  Square,
   Trash2,
   Upload,
 } from 'lucide-vue-next';
-import { UiButton, UiTable } from '@/components/ui';
-import { canStopDeployment, getPreviousRollbackTarget } from '@/utils/deploymentHelpers';
+import { UiBadge, UiButton, UiTable } from '@/components/ui';
 import DeploymentStatusBadge from './DeploymentStatusBadge.vue';
 
 defineProps({
@@ -43,12 +40,10 @@ const emit = defineEmits([
 ]);
 
 const columns = [
-  { key: 'name', label: 'Nama' },
-  { key: 'stack', label: 'Stack' },
-  { key: 'active_version', label: 'Versi aktif', mono: true },
+  { key: 'name', label: 'Aplikasi' },
+  { key: 'active_version', label: 'Versi', mono: true },
   { key: 'status', label: 'Status' },
-  { key: 'url', label: 'URL', mono: true },
-  { key: 'last_deployed_at', label: 'Deploy terakhir', mono: true },
+  { key: 'last_deployed_at', label: 'Diperbarui', mono: true },
   { key: 'actions', label: 'Aksi', align: 'right' },
 ];
 
@@ -73,24 +68,35 @@ function stripProtocol(url) {
       caption="Daftar aplikasi yang di-deploy pada akun DemoInd Anda"
     >
     <template #cell-name="{ row }">
-      <div class="min-w-[130px] max-w-[172px]">
-        <button
-          type="button"
-          class="font-mono text-[13px] font-semibold text-(--ink-900) hover:underline underline-offset-2 text-left cursor-pointer"
-          @click="emit('detail', row)"
+      <div class="min-w-[180px] max-w-[280px] space-y-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            class="text-sm font-semibold text-(--ink-900) hover:underline underline-offset-2 text-left cursor-pointer"
+            @click="emit('detail', row)"
+          >
+            {{ row.name }}
+          </button>
+          <UiBadge variant="neutral">
+            {{ row.stack }}
+          </UiBadge>
+        </div>
+
+        <a
+          v-if="row.status === 'success'"
+          :href="row.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1 font-mono text-xs text-(--ink-500) hover:text-(--ink-900) underline decoration-(--ink-300) underline-offset-2"
+          :title="row.url"
         >
-          {{ row.name }}
-        </button>
-        <p class="mt-0.5 text-xs text-(--ink-500) truncate" :title="row.description">
-          {{ row.description }}
+          <span class="truncate">{{ stripProtocol(row.url) }}</span>
+          <ExternalLink class="h-3 w-3 shrink-0" aria-hidden="true" />
+        </a>
+        <p v-else class="text-xs text-(--ink-500) truncate" :title="row.description">
+          {{ row.description || stripProtocol(row.url) }}
         </p>
       </div>
-    </template>
-
-    <template #cell-stack="{ row }">
-      <span class="text-sm text-(--ink-700) whitespace-nowrap">
-        {{ row.stack }}
-      </span>
     </template>
 
     <template #cell-active_version="{ row }">
@@ -103,27 +109,6 @@ function stripProtocol(url) {
       <DeploymentStatusBadge :status="row.status" />
     </template>
 
-    <template #cell-url="{ row }">
-      <a
-        v-if="row.status === 'success'"
-        :href="row.url"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-flex items-center gap-1 font-mono text-xs text-(--ink-900) underline decoration-(--ink-300) underline-offset-2 hover:decoration-(--ink-900) max-w-[168px]"
-        :title="row.url"
-      >
-        <span class="truncate">{{ stripProtocol(row.url) }}</span>
-        <ExternalLink class="h-3 w-3 shrink-0 text-(--ink-500)" aria-hidden="true" />
-      </a>
-      <span
-        v-else
-        class="block font-mono text-xs text-(--ink-500) max-w-[168px] truncate"
-        :title="row.url"
-      >
-        {{ stripProtocol(row.url) }}
-      </span>
-    </template>
-
     <template #cell-last_deployed_at="{ row }">
       <span class="font-mono text-xs text-(--ink-700) tabular-nums whitespace-nowrap">
         {{ row.last_deployed_at }}
@@ -131,11 +116,11 @@ function stripProtocol(url) {
     </template>
 
     <template #cell-actions="{ row }">
-      <div class="flex items-center justify-end gap-1 flex-nowrap">
+      <div class="flex items-center justify-end gap-1.5 flex-nowrap">
         <button
           type="button"
           :aria-label="`Detail ${row.name}`"
-          class="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-900) hover:border-(--ink-900) whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+          class="h-7 px-2.5 inline-flex items-center gap-1 rounded-lg border border-(--border) bg-(--card) text-xs font-medium text-(--ink-900) hover:border-(--ink-900) whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           @click="emit('detail', row)"
         >
           <FileText class="h-3 w-3 text-(--ink-700)" aria-hidden="true" />
@@ -145,56 +130,23 @@ function stripProtocol(url) {
         <button
           type="button"
           :aria-label="`Upload versi baru ${row.name}`"
+          title="Upload versi baru"
           :disabled="actionLoadingId === row.id"
-          class="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-900) hover:border-(--ink-900) whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          class="h-7 w-7 inline-flex items-center justify-center rounded-lg border border-(--border) bg-(--card) text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-900) shrink-0 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
           @click="emit('upload', row)"
         >
-          <Upload class="h-3 w-3 text-(--ink-700)" aria-hidden="true" />
-          <span>Upload versi baru</span>
-        </button>
-
-        <button
-          type="button"
-          :aria-label="`Rollback ${row.name}`"
-          :disabled="!getPreviousRollbackTarget(row) || actionLoadingId === row.id"
-          :title="
-            getPreviousRollbackTarget(row)
-              ? `Kembalikan ke ${getPreviousRollbackTarget(row).version}`
-              : 'Belum ada versi sebelumnya untuk rollback'
-          "
-          class="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-900) hover:border-(--ink-900) whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-          @click="emit('rollback', row)"
-        >
-          <RotateCcw class="h-3 w-3 text-(--ink-700)" aria-hidden="true" />
-          <span>Rollback</span>
-        </button>
-
-        <button
-          type="button"
-          :aria-label="`Hentikan ${row.name}`"
-          :disabled="!canStopDeployment(row.status) || actionLoadingId === row.id"
-          :title="
-            canStopDeployment(row.status)
-              ? 'Hentikan layanan sementara'
-              : 'Layanan tidak sedang aktif berjalan'
-          "
-          class="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-(--status-error-text)/35 bg-(--status-error-bg) text-xs font-medium text-(--status-error-text) hover:bg-[#f6d3d0] whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-          @click="emit('stop', row)"
-        >
-          <Square class="h-3 w-3" aria-hidden="true" />
-          <span>Hentikan</span>
+          <Upload class="h-3.5 w-3.5" aria-hidden="true" />
         </button>
 
         <button
           type="button"
           :aria-label="`Hapus ${row.name}`"
+          :title="`Hapus ${row.status === 'draft' ? 'draft ' : ''}${row.name}`"
           :disabled="actionLoadingId === row.id"
-          :title="`Hapus ${row.status === 'draft' ? 'draft ' : ''}${row.name} dari daftar`"
-          class="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-(--status-error-text)/35 bg-(--card) text-xs font-medium text-(--status-error-text) hover:bg-(--status-error-bg) whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          class="h-7 w-7 inline-flex items-center justify-center rounded-lg border border-(--status-error-text)/30 bg-(--card) text-(--status-error-text) hover:bg-(--status-error-bg) shrink-0 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
           @click="emit('delete', row)"
         >
-          <Trash2 class="h-3 w-3" aria-hidden="true" />
-          <span>Hapus</span>
+          <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
     </template>

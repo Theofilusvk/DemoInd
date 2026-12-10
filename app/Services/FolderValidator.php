@@ -4,25 +4,33 @@ namespace App\Services;
 
 use App\Models\AppVersion;
 use App\Models\StackRule;
+use FilesystemIterator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Storage;
+use RecursiveCallbackFilterIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 
 class FolderValidator
 {
-    // Jalanin semua aturan stack ke folder hasil ekstrak ZIP
     public function validate(AppVersion $version): Collection
     {
-        // Hapus hasil cek lama biar gak dobel klo divalidasi ulang
         $version->validationResults()->delete();
+        $version->loadMissing(['application.stack.rules']);
 
-        $rules = $version->application->stack->rules;
+        $app = $version->application;
+        $rules = $app->stack->rules;
+        if ($app->stack?->slug === 'laravel') {
+            $views = $app->resolvedLaravelViews();
+            $rules = $rules->filter(fn (StackRule $rule) => $rule->appliesToViews($views));
+        }
+
         $root = $this->resolveRoot(Storage::disk('local')->path($version->extracted_path));
         $hasFailed = false;
 
         foreach ($rules as $rule) {
             $res = $this->checkRule($rule, $root, $version);
 
-            // Klo lolos -> passed; klo gagal cek severity-nya (warning tetap boleh lanjut, error bikin gagal)
             $status = $res['passed']
                 ? 'passed'
                 : ($rule->severity === 'warning' ? 'warning' : 'failed');
@@ -39,14 +47,11 @@ class FolderValidator
             ]);
         }
 
-        // Update status versi: 'failed' klo ada min 1 error, 'validated' klo aman semua
         $version->update(['status' => $hasFailed ? 'failed' : 'validated']);
 
         return $version->validationResults()->with('stackRule')->get();
     }
 
-    // Buat handle ZIP yg dibungkus 1 folder luar (misal my-laravel/artisan), biar validator tetap baca isi dalamnya
-    private function resolveRoot(string $dir): string
     public function resolveRoot(string $dir): string
     {
         $entries = array_values(array_diff(scandir($dir) ?: [], ['.', '..', '__MACOSX']));
@@ -58,21 +63,11 @@ class FolderValidator
         return $dir;
     }
 
-    // Cek 1 aturan spesifik terhadap folder proyek atau ukuran ZIP
     private function checkRule(StackRule $rule, string $root, AppVersion $version): array
     {
-        $target = trim($rule->value, '/');
-        $full = $root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $target);
         if ($rule->rule_type === 'max_size_mb') {
             $passed = $version->size_kb <= ((int) $rule->value * 1024);
 
-        $passed = match ($rule->rule_type) {
-            'required_file' => is_file($full),
-            'required_dir' => is_dir($full),
-            'forbidden_path' => ! file_exists($full),
-            'max_size_mb' => $version->size_kb <= ((int) $rule->value * 1024),
-            default => true,
-        };
             return [
                 'passed' => $passed,
                 'message' => $passed
@@ -82,6 +77,10 @@ class FolderValidator
                     ? null
                     : ($rule->message ?: "Kurangi ukuran file aset/dependensi hingga <= {$rule->value} MB."),
             ];
+        }
+
+        if ($rule->rule_type === 'max_image_size_kb') {
+            return $this->checkMaxImageSize($rule, $root);
         }
 
         $candidates = array_values(array_filter(array_map(
@@ -111,15 +110,12 @@ class FolderValidator
         return [
             'passed' => $passed,
             'message' => $passed
-                ? "Aturan {$rule->value} terpenuhi."
-                : ($rule->message ?: "Melanggar aturan {$rule->value}."),
                 ? (str_contains((string) $rule->value, '*') || count($candidates) > 1
                     ? "Entry terdeteksi: {$matched}."
                     : "Aturan {$rule->value} terpenuhi.")
                 : ($rule->message ?: "Syarat {$rule->value} belum ditemukan."),
             'suggestion' => $passed
                 ? null
-                : ($rule->message ?: "Periksa kembali {$rule->value} di dalam ZIP."),
                 : ($rule->message ?: "Pastikan {$rule->value} tersedia di dalam arsip .zip."),
         ];
     }
@@ -144,5 +140,63 @@ class FolderValidator
         }
 
         return null;
+    }
+
+    private function checkMaxImageSize(StackRule $rule, string $root): array
+    {
+        $limitKb = max(1, (int) $rule->value);
+        $limitBytes = $limitKb * 1024;
+        $oversized = [];
+        $totalImages = 0;
+
+        if (is_dir($root)) {
+            $dirIterator = new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS);
+            $filterIterator = new RecursiveCallbackFilterIterator(
+                $dirIterator,
+                function ($current) {
+                    if ($current->isDir()) {
+                        return ! in_array(strtolower($current->getFilename()), ImageOptimizerService::SKIP_DIRS, true);
+                    }
+
+                    return true;
+                },
+            );
+            $iterator = new RecursiveIteratorIterator($filterIterator);
+
+            foreach ($iterator as $fileInfo) {
+                if (! $fileInfo->isFile()) {
+                    continue;
+                }
+
+                $ext = strtolower($fileInfo->getExtension());
+                if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'], true)) {
+                    continue;
+                }
+
+                $totalImages++;
+                clearstatcache(true, $fileInfo->getPathname());
+                $size = (int) $fileInfo->getSize();
+                if ($size > $limitBytes) {
+                    $rel = ltrim(str_replace([$root . DIRECTORY_SEPARATOR, '\\'], ['', '/'], $fileInfo->getPathname()), '/');
+                    $oversized[] = sprintf('%s (%d KB)', $rel, (int) ceil($size / 1024));
+                }
+            }
+        }
+
+        $passed = count($oversized) === 0;
+        $sample = implode(', ', array_slice($oversized, 0, 3));
+        $extra = count($oversized) > 3 ? ' (+' . (count($oversized) - 3) . ' lainnya)' : '';
+
+        return [
+            'passed' => $passed,
+            'message' => $passed
+                ? ($totalImages === 0
+                    ? "Tidak ada aset gambar yang melebihi batas {$limitKb} KB."
+                    : "Semua aset gambar memenuhi batas maksimal {$limitKb} KB (gambar besar otomatis dioptimasi).")
+                : ($rule->message ?: "Aset gambar melebihi batas {$limitKb} KB: {$sample}{$extra}."),
+            'suggestion' => $passed
+                ? null
+                : "Perkecil resolusi atau kompres {$sample}{$extra} menjadi <= {$limitKb} KB (WebP/JPEG).",
+        ];
     }
 }

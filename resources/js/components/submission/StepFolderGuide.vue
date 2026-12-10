@@ -9,10 +9,10 @@ import {
   FolderCheck,
   HardDrive,
   Image,
-  Info,
 } from 'lucide-vue-next';
 import { UiBadge, UiButton, UiCard, UiFileTree } from '@/components/ui';
 import {
+  formatLaravelViews,
   formatRuleGuideText,
   groupValidationRules,
   slugifyAppName,
@@ -30,6 +30,10 @@ const props = defineProps({
   stackName: {
     type: String,
     default: '',
+  },
+  laravelViews: {
+    type: Array,
+    default: () => ['blade'],
   },
   folderGuides: {
     type: Array,
@@ -49,24 +53,25 @@ const emit = defineEmits(['prev', 'next']);
 
 const rootLabel = computed(() => `${slugifyAppName(props.appName) || `proyek-${props.stackSlug || 'app'}`}/`);
 const groupedRules = computed(() => groupValidationRules(props.validationRules));
+const laravelViewsLabel = computed(() =>
+  props.stackSlug === 'laravel' ? formatLaravelViews(props.laravelViews) : '',
+);
 </script>
 
 <template>
   <div class="space-y-5">
     <UiCard padding="lg" class="space-y-5">
       <div class="space-y-1 border-b border-(--border) pb-4">
-        <h2 class="text-base font-semibold text-(--ink-900)">
-          Langkah 3: Aturan susunan arsip {{ stackName || stackSlug || 'Proyek' }}
-        </h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-base font-semibold text-(--ink-900)">
+            Langkah 3: Aturan susunan arsip {{ stackName || stackSlug || 'Proyek' }}
+          </h2>
+          <UiBadge v-if="laravelViewsLabel" variant="info" mono>
+            View: {{ laravelViewsLabel }}
+          </UiBadge>
+        </div>
         <p class="text-sm text-(--ink-500)">
           Kompres langsung folder proyek lokal Anda menjadi arsip <code class="font-mono text-xs text-(--ink-900)">.zip</code> dengan mengacu pada panduan berikut.
-        </p>
-      </div>
-
-      <div class="rounded-md border border-(--status-info-text)/30 bg-(--status-info-bg)/60 px-4 py-3 flex items-start gap-2.5 text-xs text-(--ink-900)">
-        <Info class="h-4 w-4 text-(--status-info-text) shrink-0 mt-0.5" aria-hidden="true" />
-        <p class="leading-relaxed">
-          Anda dapat langsung menyertakan file <code class="font-mono font-semibold">.env</code> dan lockfile dependensi (<code class="font-mono">composer.lock</code> / <code class="font-mono">package-lock.json</code>) agar konfigurasi terbaca otomatis pada langkah berikutnya tanpa perlu menyusun folder manual dari nol.
         </p>
       </div>
 
@@ -134,8 +139,11 @@ const groupedRules = computed(() => groupValidationRules(props.validationRules))
             </div>
           </div>
 
-          <!-- Pengecualian -->
-          <div class="rounded-md border border-(--border) bg-(--card) p-4 space-y-2.5">
+          <!-- Pengecualian (hanya tampil bila stack memiliki aturan pengecualian) -->
+          <div
+            v-if="groupedRules.forbiddenPaths.length > 0"
+            class="rounded-md border border-(--border) bg-(--card) p-4 space-y-2.5"
+          >
             <div class="flex items-center gap-2 text-xs font-semibold text-(--ink-900)">
               <Ban class="h-4 w-4 text-(--status-error-text)" aria-hidden="true" />
               <span>Folder &amp; berkas yang dikecualikan</span>

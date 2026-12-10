@@ -114,7 +114,7 @@ const describedBy = computed(() => {
         :aria-invalid="error ? 'true' : undefined"
         :aria-describedby="describedBy"
         :class="cn(
-          'w-full h-10 rounded-md bg-(--card) px-3 text-sm text-(--ink-900) placeholder:text-(--ink-300) border transition-colors duration-150 disabled:bg-[#f2f4ea] disabled:text-(--ink-500) disabled:cursor-not-allowed',
+          'w-full h-10 rounded-lg bg-(--card) px-3 text-sm text-(--ink-900) placeholder:text-(--ink-300) border transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-(--ink-900)/10 disabled:bg-[#f2f4ea] disabled:text-(--ink-500) disabled:cursor-not-allowed',
           error
             ? 'border-(--status-error-text)'
             : 'border-(--border) hover:border-(--ink-500) focus:border-(--ink-900)',

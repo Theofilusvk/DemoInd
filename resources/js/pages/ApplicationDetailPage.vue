@@ -35,7 +35,7 @@ import { useDeploymentsStore } from '@/stores/deployments';
 import { useToastStore } from '@/stores/toast';
 import { useWizardStore } from '@/stores/wizard';
 import { canStopDeployment, formatWibTimestamp } from '@/utils/deploymentHelpers';
-import { formatValidationSummary } from '@/utils/submissionHelpers';
+import { formatLaravelViews, formatValidationSummary } from '@/utils/submissionHelpers';
 
 const route = useRoute();
 const router = useRouter();
@@ -398,6 +398,13 @@ async function copyLogs() {
               <DeploymentStatusBadge :status="application.status" />
               <UiBadge variant="neutral" mono>
                 {{ application.stack }}
+              </UiBadge>
+              <UiBadge
+                v-if="application.stack_slug === 'laravel'"
+                variant="info"
+                mono
+              >
+                View: {{ formatLaravelViews(application.laravel_views) }}
               </UiBadge>
             </div>
             <p class="text-sm text-(--ink-700)">

@@ -17,85 +17,85 @@ import { UiBadge } from '@/components/ui';
           </p>
         </div>
 
-        <!-- 4 blok fitur terstruktur dengan garis 1px & contoh nyata -->
-        <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-px bg-(--border) border border-(--border) rounded-md overflow-hidden">
-          <!-- Fitur 1: Template folder -->
-          <article class="bg-(--card) p-6 flex flex-col justify-between gap-5">
+        <!-- 4 blok fitur terstruktur -->
+        <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Fitur 1: Panduan & auto-baca .env -->
+          <article class="rounded-xl border border-(--border) bg-(--bg)/55 p-6 flex flex-col justify-between gap-5">
             <div class="space-y-2">
-              <p class="font-mono text-xs text-(--ink-500)">01 · Struktur</p>
+              <p class="font-mono text-xs text-(--ink-500)">01 · Struktur &amp; .env</p>
               <h3 class="text-base font-semibold text-(--ink-900)">
-                Template folder siap pakai
+                Aturan jelas &amp; auto-baca .env
               </h3>
               <p class="text-sm text-(--ink-700) leading-relaxed">
-                Unduh arsip kerangka proyek lengkap beserta keterangan fungsi setiap folder agar Anda tidak bingung meletakkan file sebelum dikompres.
+                Sertakan <code class="font-mono text-xs">.env</code> serta lockfile langsung di dalam ZIP agar konfigurasi terbaca otomatis dan proses instalasi dependensi jauh lebih cepat.
               </p>
             </div>
-            <div class="rounded-md border border-(--border) bg-(--bg) px-3.5 py-2.5 font-mono text-xs text-(--ink-700) space-y-1">
+            <div class="rounded-lg border border-(--border) bg-(--card) px-3.5 py-2.5 font-mono text-xs text-(--ink-700) space-y-1">
               <div class="flex items-center justify-between gap-2">
-                <span>public/index.php</span>
-                <span class="text-(--status-success-text)">wajib</span>
+                <span>*.php / *.html / index.php</span>
+                <span class="text-(--status-success-text)">fleksibel</span>
               </div>
               <div class="flex items-center justify-between gap-2">
-                <span>composer.json</span>
-                <span class="text-(--status-success-text)">wajib</span>
+                <span>.env &amp; lockfile</span>
+                <span class="text-(--status-success-text)">otomatis</span>
               </div>
               <div class="flex items-center justify-between gap-2">
-                <span>.env.example</span>
-                <span class="text-(--status-success-text)">wajib</span>
+                <span>Gambar &gt;500 KB</span>
+                <span class="text-(--status-success-text)">auto-resize</span>
               </div>
             </div>
           </article>
 
           <!-- Fitur 2: Validasi otomatis dengan saran perbaikan -->
-          <article class="bg-(--card) p-6 flex flex-col justify-between gap-5">
+          <article class="rounded-xl border border-(--border) bg-(--bg)/55 p-6 flex flex-col justify-between gap-5">
             <div class="space-y-2">
               <p class="font-mono text-xs text-(--ink-500)">02 · Pemeriksaan</p>
               <h3 class="text-base font-semibold text-(--ink-900)">
                 Validasi otomatis dengan saran perbaikan
               </h3>
               <p class="text-sm text-(--ink-700) leading-relaxed">
-                Sebelum build dimulai, DemoInd memeriksa file wajib, folder terlarang, serta ukuran arsip dan langsung memberi tahu langkah perbaikannya.
+                Sebelum deploy, DemoInd memeriksa file wajib, folder terlarang, proteksi Zip Slip, serta batas ukuran aset gambar dan langsung memberi saran perbaikan.
               </p>
             </div>
-            <div class="rounded-md border border-(--status-error-text)/30 bg-(--status-error-bg)/60 px-3.5 py-2.5 space-y-1 text-xs">
+            <div class="rounded-lg border border-(--status-error-text)/25 bg-(--status-error-bg)/50 px-3.5 py-2.5 space-y-1 text-xs">
               <div class="flex items-center justify-between gap-2">
-                <code class="font-mono font-semibold text-(--status-error-text)">.env ditemukan</code>
+                <code class="font-mono font-semibold text-(--status-error-text)">composer.json belum ada</code>
                 <UiBadge variant="error">gagal</UiBadge>
               </div>
               <p class="text-(--ink-900) leading-relaxed">
-                Saran: Hapus .env dari zip, sertakan .env.example saja.
+                Saran: Pastikan composer.json tersedia di root arsip .zip.
               </p>
             </div>
           </article>
 
-          <!-- Fitur 3: Log deployment mudah dibaca -->
-          <article class="bg-(--card) p-6 flex flex-col justify-between gap-5">
+          <!-- Fitur 3: User & Database Terisolasi -->
+          <article class="rounded-xl border border-(--border) bg-(--bg)/55 p-6 flex flex-col justify-between gap-5">
             <div class="space-y-2">
-              <p class="font-mono text-xs text-(--ink-500)">03 · Observabilitas</p>
+              <p class="font-mono text-xs text-(--ink-500)">03 · Database &amp; Keamanan</p>
               <h3 class="text-base font-semibold text-(--ink-900)">
-                Log deployment mudah dibaca
+                User DB &amp; isolasi MySQL / PostgreSQL
               </h3>
               <p class="text-sm text-(--ink-700) leading-relaxed">
-                Pantau tahapan ekstrak, instalasi paket, migrasi database, hingga cek kesehatan HTTP dalam panel monospace yang ringkas dan kronologis.
+                Buat user &amp; database terisolasi per akun dalam 1 klik (kompatibel MySQL Workbench &amp; pgAdmin). Seluruh variabel sensitif (seperti <code class="font-mono text-xs">DB_PASSWORD</code>) terenkripsi aman.
               </p>
             </div>
-            <pre class="rounded-md border border-(--terminal-border) bg-(--terminal-bg) text-(--terminal-text) px-3.5 py-2.5 font-mono text-[11px] leading-5 overflow-x-auto">[19:39:18] composer install --no-dev...
-[19:39:34] php artisan migrate --force
-[19:39:44] HTTP GET / -> 200 OK (118 ms)</pre>
+            <pre class="rounded-lg border border-(--terminal-border) bg-(--terminal-bg) text-(--terminal-text) px-3.5 py-2.5 font-mono text-[11px] leading-5 overflow-x-auto">DB_CONNECTION=mysql|pgsql
+DB_USERNAME=u12_nama_user
+DB_DATABASE=u12_kasir_warung</pre>
           </article>
 
-          <!-- Fitur 4: Rollback versi -->
-          <article class="bg-(--card) p-6 flex flex-col justify-between gap-5">
+          <!-- Fitur 4: Skrip & Dockerfile -->
+          <article class="rounded-xl border border-(--border) bg-(--bg)/55 p-6 flex flex-col justify-between gap-5">
             <div class="space-y-2">
-              <p class="font-mono text-xs text-(--ink-500)">04 · Pemulihan</p>
+              <p class="font-mono text-xs text-(--ink-500)">04 · Portabilitas</p>
               <h3 class="text-base font-semibold text-(--ink-900)">
-                Rollback versi tanpa panik
+                Skrip deploy, Dockerfile, &amp; rollback
               </h3>
               <p class="text-sm text-(--ink-700) leading-relaxed">
-                Setiap unggahan baru tersimpan sebagai versi terpisah. Jika pembaruan menimbulkan galat, kembalikan aplikasi ke rilis stabil sebelumnya dari tabel Deployment.
+                Unduh skrip <code class="font-mono text-xs">.sh</code>, panduan <code class="font-mono text-xs">.md</code>, dan <code class="font-mono text-xs">Dockerfile</code> sesuai stack atau kembalikan ke versi stabil sebelumnya kapan saja.
               </p>
             </div>
-            <div class="rounded-md border border-(--border) bg-(--bg) divide-y divide-(--border) text-xs font-mono">
+            <div class="rounded-lg border border-(--border) bg-(--card) divide-y divide-(--border) text-xs font-mono">
               <div class="px-3.5 py-2 flex items-center justify-between gap-2">
                 <span class="text-(--ink-900) font-medium">v1.4.0</span>
                 <span class="text-(--status-success-text)">versi aktif</span>

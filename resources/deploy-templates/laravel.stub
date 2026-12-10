@@ -10,14 +10,17 @@ set -euo pipefail
 
 DEPLOY_DIR="${DEPLOY_DIR:-{{DEPLOY_DIR}}}"
 
-echo "==> [1/6] Memastikan direktori rilis tersedia: $DEPLOY_DIR"
+echo "==> [1/7] Memastikan direktori rilis tersedia: $DEPLOY_DIR"
 mkdir -p "$DEPLOY_DIR"
 cd "$DEPLOY_DIR"
 
-echo "==> [2/6] Memasang dependensi PHP production..."
+echo "==> [2/7] Memasang dependensi PHP production..."
 composer install --no-dev --optimize-autoloader --no-interaction
 
-echo "==> [3/6] Menulis file .env..."
+echo "==> [3/7] Menyiapkan aset frontend (Blade / Vue / React)..."
+{{FRONTEND_BUILD_BLOCK}}
+
+echo "==> [4/7] Menulis file .env..."
 cat <<'DEMOIN_ENV' > .env
 {{ENV_BLOCK}}
 DEMOIN_ENV
@@ -27,16 +30,16 @@ if ! grep -qE '^APP_KEY=.+' .env; then
   php artisan key:generate --force
 fi
 
-echo "==> [4/6] Menyiapkan database..."
+echo "==> [5/7] Menyiapkan database..."
 {{DB_MIGRATE_BLOCK}}
 
-echo "==> [5/6] Optimasi cache Laravel & storage link..."
+echo "==> [6/7] Optimasi cache Laravel & storage link..."
 php artisan storage:link || true
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 
-echo "==> [6/6] Mengatur izin folder storage & bootstrap/cache..."
+echo "==> [7/7] Mengatur izin folder storage & bootstrap/cache..."
 chmod -R 775 storage bootstrap/cache
 
 echo "==> Selesai! {{APP_NAME}} ({{VERSION}}) siap diakses di {{APP_URL}}"

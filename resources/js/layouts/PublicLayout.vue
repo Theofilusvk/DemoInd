@@ -24,7 +24,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
       Lewati ke konten utama
     </a>
 
-    <header class="sticky top-0 z-30 border-b border-(--border) bg-(--bg)">
+    <header class="sticky top-0 z-30 border-b border-(--border) bg-(--bg)/85 backdrop-blur-md">
       <div class="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
         <RouterLink
           to="/"
@@ -57,6 +57,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
             class="hover:text-(--ink-900) hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
           >
             Stack
+          </RouterLink>
+          <RouterLink
+            to="/panduan"
+            class="hover:text-(--ink-900) hover:underline underline-offset-4 whitespace-nowrap shrink-0 transition-colors"
+          >
+            Panduan
           </RouterLink>
         </nav>
 
@@ -108,6 +114,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
           Stack
         </RouterLink>
         <RouterLink
+          to="/panduan"
+          class="py-1.5 text-sm font-medium text-(--ink-700) hover:text-(--ink-900)"
+          @click="mobileMenuOpen = false"
+        >
+          Panduan
+        </RouterLink>
+        <RouterLink
           to="/login"
           class="py-1.5 text-sm font-medium text-(--ink-700) hover:text-(--ink-900)"
           @click="mobileMenuOpen = false"
@@ -137,6 +150,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown));
           <RouterLink to="/#cara-kerja" class="hover:text-(--ink-900)">Cara Kerja</RouterLink>
           <RouterLink to="/#fitur" class="hover:text-(--ink-900)">Fitur</RouterLink>
           <RouterLink to="/#stack" class="hover:text-(--ink-900)">Stack</RouterLink>
+          <RouterLink to="/panduan" class="hover:text-(--ink-900)">Panduan</RouterLink>
           <RouterLink to="/login" class="hover:text-(--ink-900)">Masuk</RouterLink>
           <RouterLink to="/register" class="hover:text-(--ink-900)">Daftar</RouterLink>
         </div>

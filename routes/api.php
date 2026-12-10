@@ -39,8 +39,14 @@ Route::get('/user', function (Request $request) {
 
 // Auth Controller
 Route::prefix('auth')->group(function () {
+    Route::get('/providers', [AuthController::class, 'providers']);
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
+    Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])->name('api.verification.verify');
+    Route::post('/email/resend', [AuthController::class, 'resendVerification'])->middleware('throttle:6,1');
+    Route::get('/google/redirect', [AuthController::class, 'googleRedirect']);
+    Route::get('/google/callback', [AuthController::class, 'googleCallback']);
+    Route::post('/google/exchange', [AuthController::class, 'googleExchange']);
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
@@ -65,6 +71,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('applications/{application}/deploy-script/download', [DeploymentController::class, 'downloadScript']);
     Route::get('applications/{application}/deploy-guide/download', [DeploymentController::class, 'downloadGuide']);
     Route::get('applications/{application}/dockerfile/download', [DeploymentController::class, 'downloadDockerfile']);
+    Route::get('applications/{application}/database-status', [DeploymentController::class, 'databaseStatus']);
     Route::post('applications/{application}/provision-database', [DeploymentController::class, 'provisionDatabase']);
     Route::get('applications/{application}/deployments', [DeploymentController::class, 'index']);
     Route::post('applications/{application}/deployments', [DeploymentController::class, 'store']);

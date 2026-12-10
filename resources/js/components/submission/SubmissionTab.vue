@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
-import { AlertCircle, RefreshCw, RotateCcw } from 'lucide-vue-next';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { AlertCircle, AlertTriangle, Info, RefreshCw, RotateCcw, X } from 'lucide-vue-next';
 import { UiButton, UiStepper } from '@/components/ui';
 import { applicationApi, extractApiError } from '@/services/applicationApi';
 import { stackApi } from '@/services/stackApi';
@@ -9,6 +9,7 @@ import { useToastStore } from '@/stores/toast';
 import { useWizardStore } from '@/stores/wizard';
 import {
   DEPLOY_PIPELINE_STEPS,
+  filterByLaravelViews,
   slugifyAppName,
   SUBMISSION_STEPS,
 } from '@/utils/submissionHelpers';
@@ -33,9 +34,104 @@ const referenceError = ref('');
 const uploadingVersion = ref(false);
 const uploadProgress = ref(0);
 const uploadError = ref('');
+const provisioningDb = ref(false);
+const noticeOpen = ref(false);
+const noticeUnread = ref(true);
+const noticeContainerRef = ref(null);
+
+const quotaReached = computed(
+  () => !wizardStore.draftApplicationId && deploymentsStore.items.length >= 3,
+);
+
+const stepNotice = computed(() => {
+  if (quotaReached.value) {
+    return {
+      variant: 'warning',
+      badge: `Kuota penuh (${deploymentsStore.items.length}/3)`,
+      title: 'Batas Kuota Akun Tercapai',
+      body: `Akun Anda sudah memiliki ${deploymentsStore.items.length}/3 aplikasi. Hapus salah satu draft atau aplikasi pada tab Deployment sebelum membuat aplikasi baru.`,
+    };
+  }
+
+  const step = wizardStore.currentStep;
+  if (step === 1) {
+    return {
+      variant: 'subtle',
+      badge: 'Tips Langkah 1',
+      title: 'Nama & Subdomain Default',
+      body: 'Nama aplikasi otomatis membentuk subdomain (<slug>.domain.com) dan masih bisa disesuaikan sebelum deploy.',
+    };
+  }
+  if (step === 2) {
+    return {
+      variant: 'subtle',
+      badge: 'Tips Langkah 2',
+      title: 'Pilih Stack & View Laravel',
+      body: 'DemoInd mendukung 4 stack aktif (Laravel dengan pilihan view Blade/Vue/React, PHP Native, Static HTML, dan Node.js).',
+    };
+  }
+  if (step === 3) {
+    if (wizardStore.selectedStackSlug === 'static-html') {
+      return {
+        variant: 'info',
+        badge: 'Tips Static HTML',
+        title: 'Tanpa .env atau node_modules',
+        body: 'Untuk website statis, cukup sertakan file *.html di root beserta folder CSS/JS/aset yang dipakai.',
+      };
+    }
+    if (wizardStore.selectedStackSlug === 'php-native') {
+      return {
+        variant: 'info',
+        badge: 'Tips PHP Native',
+        title: 'Struktur Ringkas & Fleksibel',
+        body: 'Minimal 1 file *.php di root proyek. File .env bersifat opsional jika memakai database.',
+      };
+    }
+    return {
+      variant: 'info',
+      badge: 'Tips Arsip .zip',
+      title: 'Sertakan .env & Lockfile',
+      body: 'Anda dapat langsung menyertakan .env dan lockfile (composer.lock / package-lock.json) agar konfigurasi terbaca otomatis di langkah berikutnya.',
+    };
+  }
+  if (step === 4) {
+    if (wizardStore.detectedEnvSource) {
+      const count = wizardStore.validationResult?.detected_env?.vars?.length || 0;
+      return {
+        variant: 'info',
+        badge: '.env Terbaca',
+        title: `Konfigurasi ${wizardStore.detectedEnvSource} Siap`,
+        body: `Konfigurasi dari ${wizardStore.detectedEnvSource} (${count} variabel) dibaca otomatis & disiapkan untuk Langkah 5.`,
+      };
+    }
+    return {
+      variant: 'subtle',
+      badge: 'Tips Upload .zip',
+      title: 'Auto-Resize Gambar & Batas 50 MB',
+      body: 'Aset gambar besar (>1920px atau >500 KB) otomatis dikecilkan sebelum validasi struktur dijalankan.',
+    };
+  }
+
+  return {
+    variant: 'info',
+    badge: wizardStore.detectedEnvSource ? 'Env Otomatis' : 'Keamanan Env',
+    title: 'Enkripsi Variabel & DB Otomatis',
+    body: wizardStore.detectedEnvSource
+      ? `Nilai awal diisi otomatis dari ${wizardStore.detectedEnvSource}. Variabel rahasia (termasuk DB_PASSWORD) terenkripsi aman di server.`
+      : 'Variabel rahasia (termasuk DB_PASSWORD) terenkripsi aman di database & disembunyikan setelah disimpan.',
+  };
+});
 
 const chosenStack = computed(
   () => stacks.value.find((s) => s.slug === wizardStore.selectedStackSlug) || null,
+);
+
+const filteredFolderGuides = computed(() =>
+  filterByLaravelViews(folderGuides.value, wizardStore.selectedStackSlug, wizardStore.laravelViews),
+);
+
+const filteredValidationRules = computed(() =>
+  filterByLaravelViews(validationRules.value, wizardStore.selectedStackSlug, wizardStore.laravelViews),
 );
 
 const hasDraftData = computed(
@@ -98,8 +194,41 @@ watch(
   },
 );
 
+watch(
+  () => [wizardStore.currentStep, wizardStore.detectedEnvSource, quotaReached.value],
+  () => {
+    noticeUnread.value = true;
+  },
+);
+
+function handleNoticeEscape(event) {
+  if (event.key === 'Escape' && noticeOpen.value) {
+    noticeOpen.value = false;
+  }
+}
+
+function handleNoticeOutsideClick(event) {
+  if (noticeOpen.value && noticeContainerRef.value && !noticeContainerRef.value.contains(event.target)) {
+    noticeOpen.value = false;
+  }
+}
+
+function toggleNotice() {
+  noticeOpen.value = !noticeOpen.value;
+  if (noticeOpen.value) {
+    noticeUnread.value = false;
+  }
+}
+
 onMounted(() => {
   loadReferenceData();
+  window.addEventListener('keydown', handleNoticeEscape);
+  document.addEventListener('mousedown', handleNoticeOutsideClick);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleNoticeEscape);
+  document.removeEventListener('mousedown', handleNoticeOutsideClick);
 });
 
 async function ensureDraftApplication() {
@@ -113,14 +242,13 @@ async function ensureDraftApplication() {
   const appName = wizardStore.appName.trim();
   const payload = {
     stack_id: chosenStack.value.id,
+    laravel_views: chosenStack.value.slug === 'laravel' ? wizardStore.laravelViews : null,
     name: appName,
     description: wizardStore.appDescription.trim() || null,
     subdomain: slugifyAppName(appName) || null,
   };
 
   if (wizardStore.draftApplicationId) {
-    const updated = await deploymentsStore.updateApplication(wizardStore.draftApplicationId, payload);
-    return updated;
     return deploymentsStore.updateApplication(wizardStore.draftApplicationId, payload);
   }
 
@@ -185,42 +313,11 @@ async function handleUploadFile(rawFile) {
   }
 }
 
-async function handleRevalidate() {
-  if (!wizardStore.uploadedVersionId || uploadingVersion.value) return;
-  uploadingVersion.value = true;
-  uploadError.value = '';
-  try {
-    const validation = await applicationApi.runValidation(wizardStore.uploadedVersionId);
-    wizardStore.setValidationResult(validation);
-    await deploymentsStore.fetchDeployments(true);
-    toastStore.push({
-      title: validation.passed ? 'Validasi ulang lulus' : 'Validasi ulang menemukan kegagalan',
-      variant: validation.passed ? 'success' : 'warning',
-    });
-  } catch (err) {
-    toastStore.push({
-      title: 'Gagal menjalankan validasi ulang',
-      description: extractApiError(err, 'Coba beberapa saat lagi.'),
-      variant: 'error',
-    });
-  } finally {
-    uploadingVersion.value = false;
-  }
-}
-
 function handleStepperSelect(stepNumber) {
   if (wizardStore.deploying || uploadingVersion.value) return;
   if (stepNumber <= wizardStore.maxReachedStep) {
     wizardStore.setStep(stepNumber);
   }
-}
-
-function handleTemplateDownloaded(fileName) {
-  toastStore.push({
-    title: 'Template folder berhasil diunduh',
-    description: `Berkas ${fileName} siap diekstrak sebagai panduan struktur proyek Anda.`,
-    variant: 'success',
-  });
 }
 
 function handleResetDraft() {
@@ -237,6 +334,54 @@ function handleResetDraft() {
   });
 }
 
+async function handleProvisionDatabase() {
+  if (provisioningDb.value) return;
+  provisioningDb.value = true;
+  try {
+    const draft = await ensureDraftApplication();
+    if (!draft.ok || !draft.application) {
+      toastStore.push({
+        title: 'Gagal menyiapkan aplikasi untuk generate DB',
+        description: draft.message || 'Periksa kuota atau data aplikasi Anda.',
+        variant: 'error',
+      });
+      return;
+    }
+
+    const engine = wizardStore.dbEngine || 'mysql';
+    const res = await applicationApi.provisionDatabase(
+      draft.application.id,
+      engine,
+      wizardStore.requestedDbName,
+    );
+    wizardStore.setDbEngine(engine);
+    wizardStore.useDatabase = true;
+    wizardStore.setProvisionedDb(res);
+    wizardStore.setEnvValue('DB_CONNECTION', engine);
+    wizardStore.setEnvValue('DB_HOST', res.host);
+    wizardStore.setEnvValue('DB_PORT', res.port);
+    wizardStore.setEnvValue('DB_DATABASE', res.database);
+    wizardStore.setEnvValue('DB_USERNAME', res.username);
+    wizardStore.setEnvValue('DB_PASSWORD', res.password);
+
+    await deploymentsStore.fetchDeployments(true);
+    toastStore.push({
+      title: `Database ${res.database} siap digunakan`,
+      description: `User ${res.username} (${engine === 'pgsql' ? 'PostgreSQL' : 'MySQL'}) dibuat khusus & hanya dapat mengakses DB milik Anda.`,
+      variant: 'success',
+    });
+  } catch (err) {
+    const engineLabel = wizardStore.dbEngine === 'pgsql' ? 'PostgreSQL' : 'MySQL';
+    toastStore.push({
+      title: `Gagal membuat database ${engineLabel}`,
+      description: extractApiError(err, `Pastikan server ${engineLabel} lokal aktif.`),
+      variant: 'error',
+    });
+  } finally {
+    provisioningDb.value = false;
+  }
+}
+
 async function handleDeploy() {
   if (wizardStore.deploying) return;
 
@@ -246,7 +391,6 @@ async function handleDeploy() {
   try {
     for (let i = 0; i < DEPLOY_PIPELINE_STEPS.length; i += 1) {
       wizardStore.deployStageIndex = i;
-      await new Promise((resolve) => setTimeout(resolve, 160));
       await new Promise((resolve) => setTimeout(resolve, 140));
     }
 
@@ -263,6 +407,35 @@ async function handleDeploy() {
     }
 
     const app = draft.application;
+    if (
+      wizardStore.useDatabase
+      && !String(wizardStore.envValues.DB_USERNAME ?? '').trim()
+      && !String(wizardStore.envValues.DB_PASSWORD ?? '').trim()
+    ) {
+      try {
+        const engine = wizardStore.dbEngine || 'mysql';
+        const res = await applicationApi.provisionDatabase(
+          app.id,
+          engine,
+          wizardStore.requestedDbName || wizardStore.envValues.DB_DATABASE || '',
+        );
+        wizardStore.setProvisionedDb(res);
+        wizardStore.setEnvValue('DB_CONNECTION', engine);
+        wizardStore.setEnvValue('DB_HOST', res.host);
+        wizardStore.setEnvValue('DB_PORT', res.port);
+        wizardStore.setEnvValue('DB_DATABASE', res.database);
+        wizardStore.setEnvValue('DB_USERNAME', res.username);
+        wizardStore.setEnvValue('DB_PASSWORD', res.password);
+      } catch (dbErr) {
+        toastStore.push({
+          title: 'Gagal menyiapkan user & database otomatis',
+          description: extractApiError(dbErr, 'Pastikan server database lokal aktif.'),
+          variant: 'error',
+        });
+        return;
+      }
+    }
+
     const presetEntries = wizardStore.envKeys
       .filter((item) => wizardStore.useDatabase || item.category !== 'database')
       .map((item) => ({
@@ -284,7 +457,6 @@ async function handleDeploy() {
       }))
       .filter((entry) => /^[A-Z][A-Z0-9_]*$/.test(entry.key));
 
-    const allEntries = [...presetEntries, ...customEntries];
     const mergedMap = new Map();
     for (const entry of [...presetEntries, ...dbConnectionEntries, ...customEntries]) {
       mergedMap.set(entry.key, entry);
@@ -341,8 +513,6 @@ async function handleDeploy() {
         failedEnvCount > 0
           ? `${savedEnvCount} env var tersimpan, ${failedEnvCount} gagal.`
           : deployedRes.ok
-            ? `Stack ${stackName} · ${savedEnvCount} env var tersimpan. Skrip & panduan deploy siap di panel Detail.`
-            : deployedRes.message || `Aplikasi tersimpan sebagai draft.`,
             ? `Stack ${stackName} · ${savedEnvCount} env var tersimpan. Skrip & panduan deploy siap di halaman Detail.`
             : deployedRes.message || 'Aplikasi tersimpan sebagai draft.',
       variant: !deployedRes.ok || failedEnvCount > 0 ? 'warning' : 'success',
@@ -359,6 +529,19 @@ async function handleDeploy() {
     wizardStore.deployStageIndex = -1;
   }
 }
+
+async function saveDraftNow() {
+  const res = await ensureDraftApplication();
+  if (res.ok) {
+    await deploymentsStore.fetchDeployments(true);
+  }
+  return res;
+}
+
+defineExpose({
+  saveDraftNow,
+  hasDraftData,
+});
 </script>
 
 <template>
@@ -369,20 +552,92 @@ async function handleDeploy() {
           Submission Aplikasi Baru
         </h1>
         <p class="text-sm text-(--ink-500)">
-          Ikuti 5 langkah terpandu dari penyiapan struktur folder, upload ZIP nyata, hingga konfigurasi environment aplikasi Anda.
           Ikuti 5 langkah terpandu dari pengenalan arsip ZIP hingga konfigurasi database dan rilis aplikasi Anda.
         </p>
       </div>
 
-      <button
-        v-if="hasDraftData && !wizardStore.deploying && !uploadingVersion"
-        type="button"
-        class="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-500) whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-        @click="handleResetDraft"
-      >
-        <RotateCcw class="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Reset draft</span>
-      </button>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <!-- Pop-up notifikasi kontekstual per tahap submission -->
+        <div ref="noticeContainerRef" class="relative">
+          <button
+            type="button"
+            :aria-expanded="noticeOpen ? 'true' : 'false'"
+            :class="[
+              'h-8 px-2.5 inline-flex items-center gap-1.5 rounded-full border text-xs font-medium whitespace-nowrap transition-colors cursor-pointer',
+              stepNotice.variant === 'warning'
+                ? 'border-(--status-warning-text)/35 bg-(--status-warning-bg)/70 text-(--status-warning-text) hover:bg-(--status-warning-bg)'
+                : stepNotice.variant === 'info'
+                  ? 'border-(--status-info-text)/30 bg-(--status-info-bg)/60 text-(--status-info-text) hover:bg-(--status-info-bg)'
+                  : 'border-(--border) bg-(--card) text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-500)',
+            ]"
+            @click="toggleNotice"
+          >
+            <AlertTriangle v-if="stepNotice.variant === 'warning'" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <Info v-else class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{{ stepNotice.badge }}</span>
+            <span
+              v-if="noticeUnread"
+              aria-hidden="true"
+              :class="[
+                'h-1.5 w-1.5 rounded-full',
+                stepNotice.variant === 'warning'
+                  ? 'bg-(--status-warning-text)'
+                  : stepNotice.variant === 'info'
+                    ? 'bg-(--status-info-text)'
+                    : 'bg-(--ink-700)',
+              ]"
+            />
+          </button>
+
+          <Transition
+            enter-active-class="transition-all duration-150 ease-out"
+            enter-from-class="opacity-0 -translate-y-1 scale-95"
+            enter-to-class="opacity-100 translate-y-0 scale-100"
+            leave-active-class="transition-all duration-100 ease-in"
+            leave-from-class="opacity-100 translate-y-0 scale-100"
+            leave-to-class="opacity-0 -translate-y-1 scale-95"
+          >
+            <div
+              v-if="noticeOpen"
+              role="dialog"
+              aria-label="Info tahap submission"
+              class="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] z-30 rounded-xl border border-(--border) bg-(--card) p-3.5 shadow-[0_8px_24px_rgba(28,36,23,0.10)] space-y-2"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div class="space-y-0.5 min-w-0">
+                  <p class="font-mono text-[10px] uppercase tracking-wide text-(--ink-500)">
+                    Langkah {{ wizardStore.currentStep }} / 5
+                  </p>
+                  <p class="text-xs font-semibold text-(--ink-900)">
+                    {{ stepNotice.title }}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Tutup pemberitahuan"
+                  class="h-6 w-6 shrink-0 inline-flex items-center justify-center rounded-md text-(--ink-500) hover:text-(--ink-900) hover:bg-(--bg) cursor-pointer"
+                  @click="noticeOpen = false"
+                >
+                  <X class="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+              <p class="text-xs text-(--ink-700) leading-relaxed">
+                {{ stepNotice.body }}
+              </p>
+            </div>
+          </Transition>
+        </div>
+
+        <button
+          v-if="hasDraftData && !wizardStore.deploying && !uploadingVersion"
+          type="button"
+          class="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-full border border-(--border) bg-(--card) text-xs font-medium text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-500) whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          @click="handleResetDraft"
+        >
+          <RotateCcw class="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Reset draft</span>
+        </button>
+      </div>
     </div>
 
     <div
@@ -421,7 +676,9 @@ async function handleDeploy() {
       :stacks="stacks"
       :loading="loadingReference"
       :selected-slug="wizardStore.selectedStackSlug"
+      :laravel-views="wizardStore.laravelViews"
       @update:selected-slug="(slug) => (wizardStore.selectedStackSlug = slug)"
+      @update:laravel-views="(views) => wizardStore.setLaravelViews(views)"
       @prev="wizardStore.setStep(1)"
       @next="wizardStore.setStep(3)"
     />
@@ -429,13 +686,12 @@ async function handleDeploy() {
     <StepFolderGuide
       v-else-if="wizardStore.currentStep === 3"
       :app-name="wizardStore.appName"
-      :stack-id="chosenStack?.id ?? null"
       :stack-slug="wizardStore.selectedStackSlug"
       :stack-name="chosenStack?.name || ''"
-      :folder-guides="folderGuides"
-      :validation-rules="validationRules"
+      :laravel-views="wizardStore.laravelViews"
+      :folder-guides="filteredFolderGuides"
+      :validation-rules="filteredValidationRules"
       :loading="loadingReference"
-      @downloaded="handleTemplateDownloaded"
       @prev="wizardStore.setStep(2)"
       @next="wizardStore.setStep(4)"
     />
@@ -444,15 +700,14 @@ async function handleDeploy() {
       v-else-if="wizardStore.currentStep === 4"
       :app-name="wizardStore.appName"
       :stack-slug="wizardStore.selectedStackSlug"
+      :laravel-views="wizardStore.laravelViews"
       :uploaded-file="wizardStore.uploadedFile"
       :validation-result="wizardStore.validationResult"
-      :uploaded-version-id="wizardStore.uploadedVersionId"
       :uploaded-version-tag="wizardStore.uploadedVersionTag"
       :uploading="uploadingVersion"
       :progress="uploadProgress"
       :upload-error="uploadError"
       @upload-file="handleUploadFile"
-      @revalidate="handleRevalidate"
       @reset-upload="wizardStore.clearValidation()"
       @prev="wizardStore.setStep(3)"
       @next="wizardStore.setStep(5)"
@@ -463,24 +718,30 @@ async function handleDeploy() {
       :app-name="wizardStore.appName"
       :stack-name="chosenStack?.name || ''"
       :stack-slug="wizardStore.selectedStackSlug"
+      :laravel-views="wizardStore.laravelViews"
       :uploaded-file-name="wizardStore.uploadedFile?.name || ''"
       :uploaded-version-tag="wizardStore.uploadedVersionTag"
       :use-database="wizardStore.useDatabase"
       :db-engine="wizardStore.dbEngine"
+      :requested-db-name="wizardStore.requestedDbName"
+      :provisioned-db="wizardStore.provisionedDb"
       :detected-env-source="wizardStore.detectedEnvSource"
       :deploy-target="wizardStore.deployTarget"
       :env-keys="wizardStore.envKeys"
       :env-values="wizardStore.envValues"
       :custom-env-vars="wizardStore.customEnvVars"
       :deploying="wizardStore.deploying"
+      :provisioning-db="provisioningDb"
       :deploy-stage-index="wizardStore.deployStageIndex"
       @update:use-database="(val) => (wizardStore.useDatabase = val)"
       @update:db-engine="(val) => wizardStore.setDbEngine(val)"
+      @update:requested-db-name="(val) => wizardStore.setRequestedDbName(val)"
       @update:deploy-target="(val) => (wizardStore.deployTarget = val)"
       @update-env="({ key, value }) => wizardStore.setEnvValue(key, value)"
       @add-custom-env="wizardStore.addCustomEnvVar()"
       @update-custom-env="(id, patch) => wizardStore.updateCustomEnvVar(id, patch)"
       @remove-custom-env="(id) => wizardStore.removeCustomEnvVar(id)"
+      @provision-db="handleProvisionDatabase"
       @prev="wizardStore.setStep(4)"
       @deploy="handleDeploy"
     />

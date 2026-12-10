@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Info,
   RefreshCw,
   Wrench,
   XCircle,
@@ -21,6 +20,10 @@ const props = defineProps({
   stackSlug: {
     type: String,
     default: 'laravel',
+  },
+  laravelViews: {
+    type: Array,
+    default: () => ['blade'],
   },
   uploadedFile: {
     type: Object,
@@ -63,6 +66,24 @@ const summaryText = computed(() =>
 );
 const detectedEnv = computed(() => props.validationResult?.detected_env ?? null);
 
+const uploadInstruction = computed(() => {
+  const slug = String(props.stackSlug || '').toLowerCase();
+  if (slug === 'static-html') {
+    return 'Unggah file .zip berisi file HTML, CSS, JS, dan aset statis proyek Anda (tanpa perlu .env atau node_modules).';
+  }
+  if (slug === 'php-native') {
+    return 'Unggah file .zip proyek PHP Native Anda (file .env bersifat opsional jika memakai database).';
+  }
+  if (slug === 'nodejs') {
+    return 'Unggah file .zip proyek Node.js Anda (sertakan .env dan package-lock.json; kecualikan node_modules/).';
+  }
+  const usesJs = Array.isArray(props.laravelViews)
+    && (props.laravelViews.includes('vue') || props.laravelViews.includes('react'));
+  return usesJs
+    ? 'Unggah file .zip proyek Laravel Anda (boleh menyertakan .env, composer.lock, dan package-lock.json; kecualikan vendor/ & node_modules/).'
+    : 'Unggah file .zip proyek Laravel Anda (boleh menyertakan .env dan composer.lock; kecualikan vendor/).';
+});
+
 function isFailedItem(status) {
   return status === 'failed' || status === 'error';
 }
@@ -91,7 +112,7 @@ function handleReupload() {
 
     <div class="space-y-3">
       <p class="text-xs font-medium text-(--ink-700)">
-        Unggah file <code class="font-mono text-(--ink-900)">.zip</code> proyek Anda (boleh menyertakan <code class="font-mono text-(--ink-900)">.env</code> dan lockfile):
+        {{ uploadInstruction }}
       </p>
 
       <UiDropzone
@@ -103,18 +124,6 @@ function handleReupload() {
         @clear="handleReupload"
         @error="(msg) => (localError = msg)"
       />
-    </div>
-
-    <!-- Info pembacaan otomatis .env dari dalam arsip -->
-    <div
-      v-if="detectedEnv?.source && !uploading"
-      class="rounded-md border border-(--status-info-text)/30 bg-(--status-info-bg)/60 px-4 py-3 flex items-start gap-2.5 text-xs text-(--ink-900)"
-    >
-      <Info class="h-4 w-4 text-(--status-info-text) shrink-0 mt-0.5" aria-hidden="true" />
-      <p class="leading-relaxed">
-        Konfigurasi dari <code class="font-mono font-semibold">{{ detectedEnv.source }}</code>
-        ({{ detectedEnv.vars?.length || 0 }} variabel) berhasil dibaca otomatis dan disiapkan untuk Langkah 5.
-      </p>
     </div>
 
     <!-- Panel hasil validasi -->

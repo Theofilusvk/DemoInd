@@ -16,6 +16,7 @@ class StackFolderGuideResource extends JsonResource
             'path' => $this->path,
             'description' => $this->description,
             'is_required' => $this->is_required,
+            'view_scope' => $this->view_scope,
         ];
     }
 }

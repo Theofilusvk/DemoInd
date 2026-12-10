@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, ref } from 'vue';
+import { onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { AlertTriangle, XCircle, Mail } from 'lucide-vue-next';
 import { UiButton, UiInput } from '@/components/ui';
@@ -32,6 +32,19 @@ const serverError = ref('');
 const unverifiedEmail = ref('');
 const resending = ref(false);
 const resendSuccessMessage = ref('');
+
+onMounted(() => {
+  if (typeof route.query.oauth_error === 'string' && route.query.oauth_error) {
+    serverError.value = route.query.oauth_error;
+  }
+  if (route.query.verified === '1') {
+    toastStore.push({
+      title: 'Email berhasil diverifikasi',
+      description: 'Silakan masuk menggunakan akun Anda.',
+      variant: 'success',
+    });
+  }
+});
 
 function validateField(field) {
   touched[field] = true;
@@ -113,10 +126,16 @@ async function handleResendVerification() {
         description: result.message,
         variant: 'info',
       });
+    } else {
+      serverError.value = result.message;
     }
   } finally {
     resending.value = false;
   }
+}
+
+function handleGoogleLogin() {
+  window.location.href = '/api/auth/google/redirect';
 }
 </script>
 
@@ -176,7 +195,7 @@ async function handleResendVerification() {
       </p>
     </div>
 
-    <!-- Pesan error kredensial -->
+    <!-- Pesan error kredensial / OAuth -->
     <div
       v-else-if="serverError"
       role="alert"
@@ -217,15 +236,39 @@ async function handleResendVerification() {
       />
     </div>
 
-    <UiButton
-      type="submit"
-      variant="primary"
-      size="lg"
-      :loading="submitting"
-      class="w-full"
-    >
-      Masuk
-    </UiButton>
+    <div class="space-y-3">
+      <UiButton
+        type="submit"
+        variant="primary"
+        size="lg"
+        :loading="submitting"
+        class="w-full"
+      >
+        Masuk
+      </UiButton>
+
+      <div class="relative flex items-center py-1">
+        <div class="grow border-t border-(--border)" />
+        <span class="mx-3 shrink text-xs uppercase tracking-wide text-(--ink-500)">atau</span>
+        <div class="grow border-t border-(--border)" />
+      </div>
+
+      <UiButton
+        type="button"
+        variant="outline"
+        size="lg"
+        class="w-full bg-(--card)"
+        @click="handleGoogleLogin"
+      >
+        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+          <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.22 1.16-3.24 0-5.99-2.19-6.97-5.13H1.02v3.14C3.03 21.15 7.21 24 12 24Z" />
+          <path fill="#FBBC05" d="M5.03 14.02A7.2 7.2 0 0 1 4.65 12c0-.7.13-1.38.38-2.02V6.84H1.02A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.02 5.16l4.01-3.14Z" />
+          <path fill="#EA4335" d="M12 4.75c1.79 0 3.4.62 4.67 1.82l3.5-3.5C18.07 1.19 15.3 0 12 0 7.21 0 3.03 2.85 1.02 6.84l4.01 3.14c.98-2.94 3.73-5.23 6.97-5.23Z" />
+        </svg>
+        <span>Masuk dengan Google</span>
+      </UiButton>
+    </div>
 
     <p class="text-sm text-(--ink-700) text-center">
       Belum punya akun?

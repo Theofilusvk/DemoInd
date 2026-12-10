@@ -13,6 +13,7 @@ class ApplicationResource extends JsonResource
             'id' => $this->id,
             'user_id' => $this->user_id,
             'stack_id' => $this->stack_id,
+            'laravel_views' => $this->laravel_views,
             'stack' => new StackResource($this->whenLoaded('stack')),
             'current_version' => new AppVersionResource($this->whenLoaded('currentVersion')),
             'versions' => AppVersionResource::collection($this->whenLoaded('versions')),

@@ -131,6 +131,11 @@ class StackTemplateService
         )->all();
         $maxSize = $stack->rules->firstWhere('rule_type', 'max_size_mb')?->value ?: '50';
 
+        $hasForbidden = count($forbidden) > 0;
+        $stepTwoText = $hasForbidden
+            ? '2. Perhatikan daftar path yang dikecualikan/disarankan di atas agar ukuran arsip ringan.'
+            : '2. Pastikan seluruh file wajib sudah tersedia di root folder template.';
+
         $lines = [
             "Template Struktur Folder {$stack->name} — DemoInd",
             str_repeat('=', 48),
@@ -144,13 +149,13 @@ class StackTemplateService
             count($requiredDirs) > 0 ? '- ' . implode("/\n- ", $requiredDirs) . '/' : '- (tidak ada)',
             '',
             'Path Dilarang / Dikecualikan:',
-            count($forbidden) > 0 ? '- ' . implode("\n- ", $forbidden) : '- .env',
+            $hasForbidden ? '- ' . implode("\n- ", $forbidden) : '- (tidak ada)',
             '',
             "Batas Ukuran ZIP Maksimal: {$maxSize} MB",
             '',
             'Cara Pakai (3 Langkah):',
             '1. Salin kode proyek Anda ke dalam struktur folder template ini.',
-            '2. Jangan sertakan file .env maupun folder vendor/ atau node_modules/.',
+            $stepTwoText,
             '3. Kompres folder proyek menjadi .zip lalu unggah pada Langkah 4 Submission DemoInd.',
         ];
 

@@ -11,6 +11,73 @@ export const APPROVED_DB_ENGINES = [
   { value: 'pgsql', label: 'PostgreSQL', defaultPort: '5432' },
 ];
 
+export const LARAVEL_VIEW_OPTIONS = [
+  {
+    value: 'blade',
+    label: 'Blade',
+    description: 'Template view server-side bawaan Laravel (resources/views/).',
+  },
+  {
+    value: 'vue',
+    label: 'Vue',
+    description: 'Frontend Vue 3 terintegrasi Laravel via Vite / Inertia.',
+  },
+  {
+    value: 'react',
+    label: 'React',
+    description: 'Frontend React terintegrasi Laravel via Vite / Inertia.',
+  },
+];
+
+export function filterByLaravelViews(items = [], stackSlug = '', laravelViews = ['blade']) {
+  const list = Array.isArray(items) ? items : [];
+  if (String(stackSlug ?? '').toLowerCase() !== 'laravel') {
+    return list.filter((item) => !item?.view_scope);
+  }
+
+  const selected = new Set(
+    (Array.isArray(laravelViews) && laravelViews.length > 0 ? laravelViews : ['blade'])
+      .map((v) => String(v).toLowerCase()),
+  );
+  const usesJs = selected.has('vue') || selected.has('react');
+
+  return list.filter((item) => {
+    const scope = item?.view_scope ? String(item.view_scope).toLowerCase() : '';
+    if (!scope) return true;
+    if (scope === 'js') return usesJs;
+    return selected.has(scope);
+  });
+}
+
+export function formatLaravelViews(views = []) {
+  const list = Array.isArray(views) && views.length > 0 ? views : ['blade'];
+  const labels = { blade: 'Blade', vue: 'Vue', react: 'React' };
+  return list.map((v) => labels[String(v).toLowerCase()] || v).join(', ');
+}
+
+export function buildIsolatedDbPreview(user, appName = '', requestedDbName = '') {
+  const userId = user?.id ?? 'X';
+  const rawUser = String(user?.name || user?.email?.split('@')[0] || 'user')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 16) || 'user';
+  const dbUsername = `u${userId}_${rawUser}`;
+
+  const rawDbSource = String(requestedDbName || '').trim() || slugifyAppName(appName) || 'aplikasi';
+  let sanitizedDb = rawDbSource
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  const prefix = `u${userId}_`;
+  if (sanitizedDb.startsWith(prefix)) {
+    sanitizedDb = sanitizedDb.slice(prefix.length).replace(/^_+|_+$/g, '');
+  }
+  const dbName = `${prefix}${(sanitizedDb || 'aplikasi').slice(0, 40)}`;
+
+  return { dbUsername, dbName };
+}
+
 export const DEPLOY_PIPELINE_STEPS = [
   {
     key: 'extract',

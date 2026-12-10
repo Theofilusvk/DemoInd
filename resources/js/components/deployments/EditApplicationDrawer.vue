@@ -1,7 +1,8 @@
 <script setup>
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { UiButton, UiDrawer, UiInput } from '@/components/ui';
 import { useDeploymentsStore } from '@/stores/deployments';
+import { LARAVEL_VIEW_OPTIONS } from '@/utils/submissionHelpers';
 
 const props = defineProps({
   open: {
@@ -25,11 +26,28 @@ const deploymentsStore = useDeploymentsStore();
 const form = reactive({
   name: '',
   stack_id: '',
+  laravel_views: ['blade'],
   subdomain: '',
   description: '',
 });
 const error = ref('');
 const saving = ref(false);
+
+const visibleStacks = computed(() =>
+  props.stacks.filter((s) => s.is_active || !['vue', 'react'].includes(s.slug) || s.id === Number(form.stack_id)),
+);
+
+const isLaravelStack = computed(() => {
+  const chosen = props.stacks.find((s) => Number(s.id) === Number(form.stack_id));
+  return chosen?.slug === 'laravel';
+});
+
+function toggleView(value, checked) {
+  const next = new Set(form.laravel_views);
+  if (checked) next.add(value);
+  else next.delete(value);
+  form.laravel_views = Array.from(next);
+}
 
 watch(
   () => [props.open, props.application],
@@ -38,6 +56,9 @@ watch(
     error.value = '';
     form.name = props.application.name ?? '';
     form.stack_id = props.application.stack_id ?? '';
+    form.laravel_views = Array.isArray(props.application.laravel_views) && props.application.laravel_views.length > 0
+      ? [...props.application.laravel_views]
+      : ['blade'];
     form.subdomain = props.application.subdomain ?? '';
     form.description = props.application.description ?? '';
   },
@@ -55,12 +76,17 @@ async function handleSubmit() {
     error.value = 'Stack aplikasi wajib dipilih.';
     return;
   }
+  if (isLaravelStack.value && form.laravel_views.length === 0) {
+    error.value = 'Pilih minimal 1 view Laravel (Blade, Vue, atau React).';
+    return;
+  }
 
   saving.value = true;
   try {
     const payload = {
       name: form.name.trim(),
       stack_id: Number(form.stack_id),
+      laravel_views: isLaravelStack.value ? form.laravel_views : null,
       subdomain: form.subdomain.trim() || null,
       description: form.description.trim() || null,
     };
@@ -114,13 +140,32 @@ async function handleSubmit() {
         >
           <option value="" disabled>Pilih stack...</option>
           <option
-            v-for="stack in stacks"
+            v-for="stack in visibleStacks"
             :key="stack.id"
             :value="stack.id"
           >
             {{ stack.name }} ({{ stack.slug }})
           </option>
         </select>
+      </div>
+
+      <div v-if="isLaravelStack" class="rounded-md border border-(--border) bg-[#fafbf5] p-3 space-y-2">
+        <p class="text-xs font-semibold text-(--ink-900)">View Laravel</p>
+        <div class="flex flex-wrap gap-3">
+          <label
+            v-for="opt in LARAVEL_VIEW_OPTIONS"
+            :key="opt.value"
+            class="inline-flex items-center gap-1.5 text-xs text-(--ink-900) cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              :checked="form.laravel_views.includes(opt.value)"
+              class="h-3.5 w-3.5 accent-(--ink-900)"
+              @change="toggleView(opt.value, $event.target.checked)"
+            />
+            <span>{{ opt.label }}</span>
+          </label>
+        </div>
       </div>
 
       <UiInput

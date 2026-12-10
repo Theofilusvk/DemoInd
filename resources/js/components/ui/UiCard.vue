@@ -27,7 +27,7 @@ const hasHeader = computed(() => Boolean(props.title || props.description));
 <template>
   <section
     :class="cn(
-      'rounded-md bg-(--card) border border-(--border)',
+      'rounded-lg bg-(--card) border border-(--border)/90 shadow-[0_1px_2px_rgba(28,36,23,0.04)]',
       props.class,
     )"
   >
@@ -56,7 +56,7 @@ const hasHeader = computed(() => Boolean(props.title || props.description));
 
     <footer
       v-if="$slots.footer"
-      class="border-t border-(--border) bg-[#fafbf5] px-5 py-3.5 rounded-b-[4px]"
+      class="border-t border-(--border) bg-[#fafbf5] px-5 py-3.5 rounded-b-lg"
     >
       <slot name="footer" />
     </footer>

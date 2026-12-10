@@ -13,12 +13,20 @@ class Application extends Model
     protected $fillable = [
         'user_id',
         'stack_id',
+        'laravel_views',
         'name',
         'slug',
         'description',
         'subdomain',
         'status',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'laravel_views' => 'array',
+        ];
+    }
 
     public function user(): BelongsTo
     {
@@ -33,6 +41,34 @@ class Application extends Model
     public function environmentVariables(): HasMany
     {
         return $this->hasMany(EnvironmentVariable::class);
+    }
+
+    public function databases(): HasMany
+    {
+        return $this->hasMany(ApplicationDatabase::class);
+    }
+
+    public function resolvedLaravelViews(): array
+    {
+        $this->loadMissing('stack');
+        if ($this->stack?->slug !== 'laravel') {
+            return [];
+        }
+
+        $allowed = ['blade', 'vue', 'react'];
+        $views = array_values(array_unique(array_intersect(
+            array_map('strtolower', is_array($this->laravel_views) ? $this->laravel_views : []),
+            $allowed,
+        )));
+
+        return $views !== [] ? $views : ['blade'];
+    }
+
+    public function usesJsFrontend(): bool
+    {
+        $views = $this->resolvedLaravelViews();
+
+        return in_array('vue', $views, true) || in_array('react', $views, true);
     }
 
     public function versions(): HasMany

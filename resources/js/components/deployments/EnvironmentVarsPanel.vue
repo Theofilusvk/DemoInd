@@ -1,6 +1,16 @@
 <script setup>
 import { reactive, ref, watch } from 'vue';
-import { AlertCircle, Database, KeyRound, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-vue-next';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Database,
+  KeyRound,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
+  X,
+} from 'lucide-vue-next';
 import { UiBadge, UiButton, UiInput } from '@/components/ui';
 import { applicationApi, extractApiError } from '@/services/applicationApi';
 import { useToastStore } from '@/stores/toast';
@@ -12,6 +22,7 @@ const props = defineProps({
   },
 });
 
+const emit = defineEmits(['changed']);
 const toastStore = useToastStore();
 
 const items = ref([]);
@@ -25,6 +36,10 @@ const saving = ref(false);
 const provisioningDb = ref(false);
 const deletingId = ref(null);
 const formError = ref('');
+
+const dbEngine = ref('mysql');
+const dbNameInput = ref('');
+const provisionedBanner = ref(null);
 
 const form = reactive({
   key: '',
@@ -52,6 +67,7 @@ watch(
     editingId.value = null;
     editingWasSecret.value = false;
     formError.value = '';
+    provisionedBanner.value = null;
     fetchEnvVars();
   },
   { immediate: true },
@@ -108,6 +124,7 @@ async function handleSubmit() {
 
     showForm.value = false;
     await fetchEnvVars();
+    emit('changed');
   } catch (err) {
     formError.value = extractApiError(err, 'Gagal menyimpan environment variable.');
   } finally {
@@ -119,17 +136,24 @@ async function handleProvisionDb() {
   if (provisioningDb.value) return;
   provisioningDb.value = true;
   try {
-    const res = await applicationApi.provisionDatabase(props.applicationId, 'mysql');
+    const res = await applicationApi.provisionDatabase(
+      props.applicationId,
+      dbEngine.value,
+      dbNameInput.value,
+    );
+    provisionedBanner.value = res;
     await fetchEnvVars();
+    emit('changed');
     toastStore.push({
-      title: `Database ${res.database} digenerate`,
-      description: `User ${res.username} dan kredensial DB_* telah disimpan terenkripsi.`,
+      title: `Database ${res.database} siap digunakan`,
+      description: `User ${res.username} (${res.engine === 'pgsql' ? 'PostgreSQL' : 'MySQL'}) dibuat terisolasi untuk aplikasi ini.`,
       variant: 'success',
     });
   } catch (err) {
+    const label = dbEngine.value === 'pgsql' ? 'PostgreSQL' : 'MySQL';
     toastStore.push({
-      title: 'Gagal generate database MySQL',
-      description: extractApiError(err, 'Pastikan MySQL server aktif.'),
+      title: `Gagal membuat database ${label}`,
+      description: extractApiError(err, `Pastikan server ${label} lokal aktif.`),
       variant: 'error',
     });
   } finally {
@@ -143,6 +167,7 @@ async function handleDelete(item) {
     await applicationApi.deleteEnvVar(item.id);
     toastStore.push({ title: `Variabel ${item.key} dihapus`, variant: 'info' });
     await fetchEnvVars();
+    emit('changed');
   } catch (err) {
     toastStore.push({
       title: 'Gagal menghapus variabel',
@@ -157,7 +182,7 @@ async function handleDelete(item) {
 
 <template>
   <section aria-labelledby="detail-env-heading" class="space-y-3 border-t border-(--border) pt-5">
-    <div class="flex items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2">
         <h3
           id="detail-env-heading"
@@ -172,6 +197,33 @@ async function handleDelete(item) {
       </div>
 
       <div v-if="!showForm" class="flex flex-wrap items-center gap-1.5">
+        <UiButton variant="outline" size="sm" @click="openAdd">
+          <Plus class="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Tambah variabel</span>
+        </UiButton>
+      </div>
+    </div>
+
+    <!-- Bar Provisioning Database Terisolasi (MySQL / PostgreSQL) -->
+    <div class="rounded-md border border-(--border) bg-[#fafbf5] p-3 space-y-2.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <select
+          v-model="dbEngine"
+          aria-label="Pilih tipe database"
+          class="h-8 rounded-md border border-(--border) bg-(--card) px-2.5 text-xs font-medium text-(--ink-900)"
+        >
+          <option value="mysql">MySQL (3306)</option>
+          <option value="pgsql">PostgreSQL (5432)</option>
+        </select>
+
+        <input
+          v-model="dbNameInput"
+          type="text"
+          aria-label="Nama database opsional"
+          placeholder="Nama DB (opsional)"
+          class="h-8 flex-1 min-w-[140px] rounded-md border border-(--border) bg-(--card) px-2.5 font-mono text-xs text-(--ink-900) placeholder:text-(--ink-300)"
+        />
+
         <UiButton
           variant="outline"
           size="sm"
@@ -179,12 +231,21 @@ async function handleDelete(item) {
           @click="handleProvisionDb"
         >
           <Database class="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Generate DB MySQL</span>
+          <span>Buat User &amp; DB Terisolasi</span>
         </UiButton>
-        <UiButton variant="outline" size="sm" @click="openAdd">
-          <Plus class="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Tambah variabel</span>
-        </UiButton>
+      </div>
+
+      <div
+        v-if="provisionedBanner"
+        class="rounded border border-(--status-success-text)/35 bg-(--status-success-bg)/60 px-3 py-2 text-xs space-y-1"
+      >
+        <p class="font-semibold text-(--ink-900) inline-flex items-center gap-1.5">
+          <CheckCircle2 class="h-3.5 w-3.5 text-(--status-success-text)" aria-hidden="true" />
+          <span>Kredensial {{ provisionedBanner.engine === 'pgsql' ? 'PostgreSQL (pgAdmin)' : 'MySQL (Workbench)' }} siap</span>
+        </p>
+        <p class="font-mono text-[11px] text-(--ink-900) break-all">
+          Host: {{ provisionedBanner.host }}:{{ provisionedBanner.port }} · DB: {{ provisionedBanner.database }} · User: {{ provisionedBanner.username }} · Pass: {{ provisionedBanner.password }}
+        </p>
       </div>
     </div>
 

@@ -35,6 +35,12 @@ const emit = defineEmits([
 
 const quotaReached = computed(() => props.totalCount >= props.maxApps);
 
+const visibleStatuses = computed(() =>
+  DEPLOYMENT_STATUS_ORDER.filter(
+    (key) => key === 'all' || key === props.statusFilter || (props.statusCounts[key] ?? 0) > 0,
+  ),
+);
+
 const STATUS_LABELS = {
   all: 'Semua',
   draft: 'draft',
@@ -59,7 +65,7 @@ const STATUS_LABELS = {
           </UiBadge>
         </div>
         <p class="text-sm text-(--ink-500)">
-          Pantau status aplikasi, baca log deployment, unggah rilis baru, atau kembalikan ke versi sebelumnya.
+          Kelola aplikasi aktif, draft, dan kuota akun Anda.
         </p>
       </div>
 
@@ -89,7 +95,7 @@ const STATUS_LABELS = {
         class="flex flex-wrap items-center gap-1.5"
       >
         <button
-          v-for="statusKey in DEPLOYMENT_STATUS_ORDER"
+          v-for="statusKey in visibleStatuses"
           :key="statusKey"
           type="button"
           :aria-pressed="statusFilter === statusKey ? 'true' : 'false'"

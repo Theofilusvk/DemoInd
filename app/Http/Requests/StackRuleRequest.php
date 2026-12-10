@@ -19,6 +19,7 @@ class StackRuleRequest extends FormRequest
             'value' => ['required', 'string', 'max:255'],
             'severity' => ['sometimes', Rule::in(['error', 'warning'])],
             'message' => ['nullable', 'string'],
+            'view_scope' => ['nullable', Rule::in(['blade', 'vue', 'react', 'js'])],
         ];
     }
 }

@@ -185,20 +185,35 @@ class DeploymentController extends Controller
 
         $validated = $request->validate([
             'engine' => ['sometimes', 'in:mysql,pgsql'],
+            'database_name' => ['nullable', 'string', 'max:48', 'regex:/^[a-zA-Z0-9_-]+$/'],
         ]);
         $engine = $validated['engine'] ?? 'mysql';
-
-        if ($engine !== 'mysql') {
-            return $this->fail('Auto-provision database saat ini tersedia untuk MySQL pada server lokal DemoInd.', 422);
-        }
+        $requestedDbName = $validated['database_name'] ?? null;
 
         try {
-            $result = $this->dbProvisioner->provisionMysql($application);
-        } catch (PDOException|RuntimeException $e) {
-            return $this->fail('Gagal membuat database MySQL otomatis: ' . $e->getMessage(), 503);
+            $result = $this->dbProvisioner->provision($application, $engine, $requestedDbName);
+        } catch (RuntimeException $e) {
+            return $this->fail($e->getMessage(), 422);
+        } catch (PDOException $e) {
+            return $this->fail('Gagal terhubung ke server database: ' . $e->getMessage(), 503);
         }
 
-        return $this->ok($result, 'Database MySQL berhasil digenerate dan disimpan ke environment aplikasi', 201);
+        $engineLabel = $engine === 'pgsql' ? 'PostgreSQL' : 'MySQL';
+
+        return $this->ok(
+            $result,
+            "User database {$result['username']} dan database {$result['database']} ({$engineLabel}) berhasil dibuat secara terisolasi.",
+            201,
+        );
+    }
+
+    public function databaseStatus(Request $request, Application $application): JsonResponse
+    {
+        if ($application->user_id !== $request->user()->id) {
+            return $this->fail('Akses ditolak', 403);
+        }
+
+        return $this->ok($this->dbProvisioner->status($application), 'Status penyediaan database aplikasi');
     }
 
     private function normalizeTarget(?string $target): string

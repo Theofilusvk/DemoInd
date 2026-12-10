@@ -1,13 +1,17 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { ArrowRight, Layers } from 'lucide-vue-next';
-import { UiBadge, UiButton } from '@/components/ui';
+import { ArrowRight, BookOpen, Layers } from 'lucide-vue-next';
+import { GrainGradient, UiBadge, UiButton } from '@/components/ui';
 import { stackApi } from '@/services/stackApi';
 
 const stacks = ref([]);
 
-const activeStacks = computed(() => stacks.value.filter((item) => item.is_active));
-const upcomingStacks = computed(() => stacks.value.filter((item) => !item.is_active));
+const activeStacks = computed(() =>
+  stacks.value.filter((item) => item.is_active && !['vue', 'react'].includes(item.slug)),
+);
+const upcomingStacks = computed(() =>
+  stacks.value.filter((item) => !item.is_active && !['vue', 'react'].includes(item.slug)),
+);
 
 onMounted(async () => {
   try {
@@ -24,10 +28,10 @@ onMounted(async () => {
       <div class="max-w-2xl space-y-2.5">
         <p class="font-mono text-xs text-(--ink-500)">Dukungan Stack</p>
         <h2 id="heading-stack" class="text-2xl sm:text-3xl font-semibold text-(--ink-900)">
-          Panduan folder &amp; validator siap pakai untuk {{ activeStacks.length || 5 }} stack populer
+          Panduan struktur &amp; validator siap pakai untuk {{ activeStacks.length || 4 }} stack populer
         </h2>
         <p class="text-sm sm:text-base text-(--ink-700) leading-relaxed">
-          Setiap stack memiliki template folder ZIP, aturan validasi struktur, dan generator skrip deploy VPS / Shared Hosting tersendiri.
+          Setiap stack memiliki aturan validasi struktur fleksibel, optimasi aset gambar, generator skrip VPS / Shared Hosting, dan Dockerfile tersendiri.
         </p>
       </div>
 
@@ -35,7 +39,7 @@ onMounted(async () => {
         <article
           v-for="stack in activeStacks"
           :key="stack.id"
-          class="rounded-md border border-(--border) bg-(--card) p-6 flex flex-col justify-between gap-5"
+          class="rounded-xl border border-(--border) bg-(--card) p-6 flex flex-col justify-between gap-5 shadow-[0_1px_2px_rgba(28,36,23,0.03)]"
         >
           <div class="space-y-3">
             <div class="flex items-start justify-between gap-3">
@@ -60,9 +64,18 @@ onMounted(async () => {
             </p>
           </div>
 
-          <div class="pt-2 border-t border-(--border)">
-            <UiButton to="/register" variant="outline" size="sm" class="w-full justify-between">
-              <span>Mulai dengan {{ stack.name }}</span>
+          <div class="pt-2 border-t border-(--border) flex items-center gap-2">
+            <UiButton
+              :to="{ name: 'guides', query: { stack: stack.slug } }"
+              variant="subtle"
+              size="sm"
+              class="flex-1"
+            >
+              <BookOpen class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Panduan</span>
+            </UiButton>
+            <UiButton to="/register" variant="outline" size="sm" class="flex-1 justify-between">
+              <span>Mulai</span>
               <ArrowRight class="h-3.5 w-3.5" aria-hidden="true" />
             </UiButton>
           </div>
@@ -101,23 +114,29 @@ onMounted(async () => {
         </ul>
       </div>
 
-      <!-- Strip konversi akhir -->
-      <div class="rounded-md border border-(--border) bg-(--card) p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-        <div class="space-y-1.5 max-w-xl">
+      <!-- Strip konversi akhir dengan latar grain gradient halus -->
+      <div class="relative overflow-hidden rounded-xl border border-(--border) bg-(--card) p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <GrainGradient
+          class="absolute inset-0 h-full w-full opacity-55"
+          :grain="0.14"
+          :speed="0.25"
+        />
+        <div class="relative z-10 space-y-1.5 max-w-xl">
           <h3 class="text-lg font-semibold text-(--ink-900)">
             Siap mencoba deployment pertama Anda?
           </h3>
           <p class="text-sm text-(--ink-700)">
-            Buat akun untuk mengunduh template folder, memvalidasi arsip .zip proyek, dan membuat skrip deploy otomatis.
+            Baca panduan lengkap terlebih dahulu atau langsung buat akun untuk memvalidasi arsip .zip dan men-deploy hingga 3 aplikasi gratis.
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3 shrink-0">
+        <div class="relative z-10 flex flex-wrap items-center gap-3 shrink-0">
+          <UiButton to="/panduan" variant="subtle" class="bg-(--card)/90">
+            <BookOpen class="h-4 w-4" aria-hidden="true" />
+            <span>Buka Panduan</span>
+          </UiButton>
           <UiButton to="/register" variant="primary">
             Daftar sekarang
-          </UiButton>
-          <UiButton to="/login" variant="outline">
-            Masuk
           </UiButton>
         </div>
       </div>

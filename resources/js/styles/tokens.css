@@ -37,11 +37,11 @@
   --terminal-text: #E9F0E1;
   --terminal-muted: #9AA690;
 
-  /* Radius maksimal 4px */
-  --radius: 4px;
+  /* Permukaan, bayangan, & radius halus */
+  --shadow-card: 0 1px 2px rgba(28, 36, 23, 0.04), 0 4px 12px rgba(28, 36, 23, 0.02);
+  --radius: 10px;
 }
 
-/* Ga ke detect tapi di vite jalan nnti */
 @theme {
   --color-ink-900: #1C2417;
   --color-ink-700: #3A4733;
@@ -68,11 +68,11 @@
   --color-status-info: #1F5E8C;
   --color-status-info-bg: #E1EEF7;
 
-  --font-sans: Arial, Helvetica, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --radius-sm: 2px;
-  --radius-md: 4px;
-  --radius-lg: 4px;
-  --radius-xl: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
 }

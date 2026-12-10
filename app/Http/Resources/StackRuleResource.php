@@ -16,6 +16,7 @@ class StackRuleResource extends JsonResource
             'value' => $this->value,
             'severity' => $this->severity,
             'message' => $this->message,
+            'view_scope' => $this->view_scope,
         ];
     }
 }

@@ -17,6 +17,15 @@ services:
       DB_DATABASE: demoind
       DB_USERNAME: demoind
       DB_PASSWORD: demoind_secret
+      DB_MYSQL_ADMIN_HOST: mysql
+      DB_MYSQL_ADMIN_PORT: 3306
+      DB_MYSQL_ADMIN_USERNAME: root
+      DB_MYSQL_ADMIN_PASSWORD: root_secret
+      PGSQL_ADMIN_HOST: postgres
+      PGSQL_ADMIN_PORT: 5432
+      PGSQL_ADMIN_DATABASE: demoind
+      PGSQL_ADMIN_USERNAME: demoind
+      PGSQL_ADMIN_PASSWORD: demoind_secret
     depends_on:
       - mysql
     volumes:

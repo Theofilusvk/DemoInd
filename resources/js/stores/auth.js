@@ -28,11 +28,13 @@ export const useAuthStore = defineStore('auth', () => {
     if (nextToken) sessionStorage.setItem(TOKEN_KEY, nextToken);
     else sessionStorage.removeItem(TOKEN_KEY);
   }
+
   function setUser(nextUser) {
     user.value = nextUser;
     if (nextUser) sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(nextUser));
     else sessionStorage.removeItem(SESSION_USER_KEY);
   }
+
   function setPendingVerificationEmail(email) {
     pendingVerificationEmail.value = email || '';
     if (email) sessionStorage.setItem(PENDING_EMAIL_KEY, email);
@@ -45,12 +47,42 @@ export const useAuthStore = defineStore('auth', () => {
       setToken(result.token);
       setUser(result.user);
       setPendingVerificationEmail('');
+    } else if (result.code === 'EMAIL_NOT_VERIFIED') {
+      setPendingVerificationEmail(result.email || credentials.email);
     }
     return result;
   }
 
   async function register(payload) {
-    return authApi.register(payload);
+    const result = await authApi.register(payload);
+    if (result.ok && result.requires_verification) {
+      setPendingVerificationEmail(result.user?.email || payload.email);
+    }
+    return result;
+  }
+
+  async function resendVerificationEmail(email) {
+    return authApi.resendVerification(email);
+  }
+
+  async function verifyEmailLink(params) {
+    const result = await authApi.verifyEmail(params);
+    if (result.ok) {
+      setToken(result.token);
+      setUser(result.user);
+      setPendingVerificationEmail('');
+    }
+    return result;
+  }
+
+  async function exchangeGoogleCode(code) {
+    const result = await authApi.exchangeGoogleCode(code);
+    if (result.ok) {
+      setToken(result.token);
+      setUser(result.user);
+      setPendingVerificationEmail('');
+    }
+    return result;
   }
 
   async function fetchMe() {
@@ -73,8 +105,20 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   return {
-    user, token, pendingVerificationEmail, isAuthenticated, isAdmin,
-    setUser, setToken, setPendingVerificationEmail,
-    login, register, fetchMe, logout,
+    user,
+    token,
+    pendingVerificationEmail,
+    isAuthenticated,
+    isAdmin,
+    setUser,
+    setToken,
+    setPendingVerificationEmail,
+    login,
+    register,
+    resendVerificationEmail,
+    verifyEmailLink,
+    exchangeGoogleCode,
+    fetchMe,
+    logout,
   };
 });

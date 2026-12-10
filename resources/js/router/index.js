@@ -1,8 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import LandingPage from '@/pages/LandingPage.vue';
+import GuidesPage from '@/pages/GuidesPage.vue';
 import LoginPage from '@/pages/LoginPage.vue';
 import RegisterPage from '@/pages/RegisterPage.vue';
 import VerifyEmailPage from '@/pages/VerifyEmailPage.vue';
+import GoogleCallbackPage from '@/pages/GoogleCallbackPage.vue';
 import DashboardPage from '@/pages/DashboardPage.vue';
 import ApplicationDetailPage from '@/pages/ApplicationDetailPage.vue';
 import AdminStacksPage from '@/pages/AdminStacksPage.vue';
@@ -15,6 +17,15 @@ export const routes = [
     component: LandingPage,
     meta: {
       title: 'DemoInd — Dari folder proyek sampai online, dipandu langkah demi langkah',
+      layout: 'public',
+    },
+  },
+  {
+    path: '/panduan',
+    name: 'guides',
+    component: GuidesPage,
+    meta: {
+      title: 'Panduan — DemoInd',
       layout: 'public',
     },
   },
@@ -44,6 +55,15 @@ export const routes = [
     component: VerifyEmailPage,
     meta: {
       title: 'Verifikasi Email — DemoInd',
+      layout: 'auth',
+    },
+  },
+  {
+    path: '/auth/google/callback',
+    name: 'google-callback',
+    component: GoogleCallbackPage,
+    meta: {
+      title: 'Masuk dengan Google — DemoInd',
       layout: 'auth',
     },
   },

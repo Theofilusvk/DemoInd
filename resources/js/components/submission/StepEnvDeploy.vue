@@ -2,21 +2,27 @@
 import { computed, ref } from 'vue';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Database,
-  Info,
+  Eye,
+  EyeOff,
   Loader2,
-  Lock,
   Plus,
   Rocket,
+  ShieldCheck,
   Sparkles,
   Trash2,
 } from 'lucide-vue-next';
 import { UiBadge, UiButton, UiCard, UiInput } from '@/components/ui';
+import { useAuthStore } from '@/stores/auth';
 import {
   APPROVED_DB_ENGINES,
+  buildIsolatedDbPreview,
   DEPLOY_PIPELINE_STEPS,
+  formatLaravelViews,
   slugifyAppName,
   validateEnvValues,
 } from '@/utils/submissionHelpers';
@@ -34,6 +40,10 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  laravelViews: {
+    type: Array,
+    default: () => ['blade'],
+  },
   uploadedFileName: {
     type: String,
     default: '',
@@ -49,6 +59,14 @@ const props = defineProps({
   dbEngine: {
     type: String,
     default: 'mysql',
+  },
+  requestedDbName: {
+    type: String,
+    default: '',
+  },
+  provisionedDb: {
+    type: Object,
+    default: null,
   },
   detectedEnvSource: {
     type: String,
@@ -87,6 +105,7 @@ const props = defineProps({
 const emit = defineEmits([
   'update:useDatabase',
   'update:dbEngine',
+  'update:requestedDbName',
   'update:deployTarget',
   'update-env',
   'add-custom-env',
@@ -97,7 +116,10 @@ const emit = defineEmits([
   'deploy',
 ]);
 
+const authStore = useAuthStore();
 const submittedAttempt = ref(false);
+const showProvisionedPassword = ref(false);
+const copiedField = ref('');
 
 const hasDatabasePreset = computed(() =>
   props.envKeys.some((item) => item.category === 'database'),
@@ -116,7 +138,12 @@ const validation = computed(() =>
 
 const appSlug = computed(() => slugifyAppName(props.appName) || 'aplikasi-baru');
 const targetDomain = computed(() => `${appSlug.value}.domain.com`);
-const suggestedDbName = computed(() => `db_${appSlug.value.replace(/-/g, '_')}`);
+const dbPreview = computed(() =>
+  buildIsolatedDbPreview(authStore.user, props.appName, props.requestedDbName),
+);
+const laravelViewsLabel = computed(() =>
+  props.stackSlug === 'laravel' ? formatLaravelViews(props.laravelViews) : '',
+);
 
 function handleSubmit() {
   submittedAttempt.value = true;
@@ -129,6 +156,19 @@ function stepStatus(index) {
   if (props.deployStageIndex === index) return 'running';
   return 'pending';
 }
+
+async function copyCredential(key, value) {
+  if (!value) return;
+  try {
+    await navigator.clipboard?.writeText(String(value));
+    copiedField.value = key;
+    setTimeout(() => {
+      copiedField.value = '';
+    }, 1500);
+  } catch {
+    copiedField.value = '';
+  }
+}
 </script>
 
 <template>
@@ -138,7 +178,7 @@ function stepStatus(index) {
         Langkah 5: Database, environment, dan deploy
       </h2>
       <p class="text-sm text-(--ink-500)">
-        Tinjau ringkasan submission, tentukan layanan database yang disetujui, lalu lengkapi variabel environment untuk <code class="font-mono text-xs text-(--ink-900)">{{ targetDomain }}</code>.
+        Tinjau ringkasan submission, buat user &amp; database terisolasi (MySQL / PostgreSQL), lalu lengkapi variabel environment untuk <code class="font-mono text-xs text-(--ink-900)">{{ targetDomain }}</code>.
       </p>
     </div>
 
@@ -158,6 +198,9 @@ function stepStatus(index) {
         <dd class="mt-0.5 text-xs font-semibold text-(--ink-900)">
           {{ stackName || stackSlug || '—' }}
         </dd>
+        <dd v-if="laravelViewsLabel" class="font-mono text-[11px] text-(--ink-500) truncate">
+          View: {{ laravelViewsLabel }}
+        </dd>
       </div>
       <div class="bg-[#fafbf5] p-3">
         <dt class="text-[11px] uppercase tracking-wide text-(--ink-500)">Arsip tervalidasi</dt>
@@ -176,18 +219,7 @@ function stepStatus(index) {
       </div>
     </dl>
 
-    <!-- Notifikasi hasil parse otomatis .env -->
-    <div
-      v-if="detectedEnvSource"
-      class="rounded-md border border-(--status-info-text)/30 bg-(--status-info-bg)/60 px-4 py-3 flex items-start gap-2.5 text-xs text-(--ink-900)"
-    >
-      <Info class="h-4 w-4 text-(--status-info-text) shrink-0 mt-0.5" aria-hidden="true" />
-      <p class="leading-relaxed">
-        Nilai awal variabel di bawah telah diisi otomatis dari file <code class="font-mono font-semibold">{{ detectedEnvSource }}</code> di dalam arsip ZIP Anda. Silakan tinjau atau sesuaikan sebelum deploy.
-      </p>
-    </div>
-
-    <!-- Toggle & Pilihan Jenis Database (MySQL / PostgreSQL) -->
+    <!-- Toggle & Provisioning Database Terisolasi (MySQL / PostgreSQL) -->
     <div class="rounded-md border border-(--border) bg-(--card) p-4 space-y-4">
       <div class="flex items-start gap-3">
         <input
@@ -208,13 +240,13 @@ function stepStatus(index) {
         </label>
       </div>
 
-      <div v-if="useDatabase && hasDatabasePreset" class="border-t border-(--border) pt-3.5 space-y-2.5">
+      <div v-if="useDatabase && hasDatabasePreset" class="border-t border-(--border) pt-3.5 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="text-xs font-semibold text-(--ink-900)">
-            Jenis database yang disetujui
+            1. Pilih tipe database (MySQL / PostgreSQL)
           </p>
           <UiBadge variant="neutral" mono>
-            Target DB: {{ suggestedDbName }}
+            User: {{ dbPreview.dbUsername }} · DB: {{ dbPreview.dbName }}
           </UiBadge>
         </div>
 
@@ -237,34 +269,123 @@ function stepStatus(index) {
           </button>
         </div>
 
+        <div class="rounded-md border border-(--border) bg-[#fafbf5] p-3.5 space-y-3">
+          <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-end">
+            <UiInput
+              :model-value="requestedDbName"
+              label="2. Nama Database Aplikasi (opsional, otomatis dinamespace per akun)"
+              name="requested_db_name"
+              mono
+              :placeholder="appSlug.replace(/-/g, '_')"
+              hint="Sistem otomatis membuat user khusus akun Anda dan memberi akses hanya ke DB ini."
+              @update:model-value="emit('update:requestedDbName', $event)"
+            />
+
+            <UiButton
+              variant="outline"
+              size="md"
+              class="shrink-0"
+              :loading="provisioningDb"
+              @click="emit('provision-db')"
+            >
+              <Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Buat User &amp; DB {{ dbEngine === 'pgsql' ? 'PostgreSQL' : 'MySQL' }}</span>
+            </UiButton>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-[11px] text-(--ink-700)">
+            <ShieldCheck class="h-3.5 w-3.5 text-(--status-success-text) shrink-0" aria-hidden="true" />
+            <span>
+              Isolasi multi-tenant: User <code class="font-mono font-semibold text-(--ink-900)">{{ dbPreview.dbUsername }}</code> hanya dapat mengakses database milik Anda (<code class="font-mono font-semibold text-(--ink-900)">{{ dbPreview.dbName }}</code>) dan bisa dibuka di MySQL Workbench / pgAdmin.
+            </span>
+          </div>
+        </div>
+
+        <!-- Panel kredensial DB yang berhasil di-provision (Workbench / pgAdmin ready) -->
         <div
-          v-if="dbEngine === 'mysql'"
-          class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-md border border-(--border) bg-[#fafbf5] px-3.5 py-2.5"
+          v-if="provisionedDb"
+          class="rounded-md border border-(--status-success-text)/35 bg-(--status-success-bg)/55 p-3.5 space-y-2.5"
         >
-          <p class="text-xs text-(--ink-700) leading-relaxed">
-            Belum membuat database? DemoInd dapat membuat skema MySQL, user, dan password acak langsung di server lokal.
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs font-semibold text-(--ink-900) inline-flex items-center gap-1.5">
+              <CheckCircle2 class="h-4 w-4 text-(--status-success-text)" aria-hidden="true" />
+              <span>Database Siap · Kredensial {{ provisionedDb.engine === 'pgsql' ? 'PostgreSQL (pgAdmin)' : 'MySQL (Workbench)' }}</span>
+            </p>
+            <UiBadge variant="success" mono>
+              Terisolasi
+            </UiBadge>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs font-mono">
+            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-1.5">
+              <p class="text-[10px] text-(--ink-500) uppercase">Host : Port</p>
+              <p class="font-semibold text-(--ink-900) truncate">{{ provisionedDb.host }}:{{ provisionedDb.port }}</p>
+            </div>
+            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-1.5 flex items-center justify-between gap-1">
+              <div class="min-w-0">
+                <p class="text-[10px] text-(--ink-500) uppercase">Database</p>
+                <p class="font-semibold text-(--ink-900) truncate">{{ provisionedDb.database }}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Salin nama database"
+                class="p-1 text-(--ink-500) hover:text-(--ink-900) cursor-pointer"
+                @click="copyCredential('db', provisionedDb.database)"
+              >
+                <Check v-if="copiedField === 'db'" class="h-3.5 w-3.5 text-(--status-success-text)" />
+                <Copy v-else class="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-1.5 flex items-center justify-between gap-1">
+              <div class="min-w-0">
+                <p class="text-[10px] text-(--ink-500) uppercase">Username</p>
+                <p class="font-semibold text-(--ink-900) truncate">{{ provisionedDb.username }}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Salin username database"
+                class="p-1 text-(--ink-500) hover:text-(--ink-900) cursor-pointer"
+                @click="copyCredential('user', provisionedDb.username)"
+              >
+                <Check v-if="copiedField === 'user'" class="h-3.5 w-3.5 text-(--status-success-text)" />
+                <Copy v-else class="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-1.5 flex items-center justify-between gap-1">
+              <div class="min-w-0">
+                <p class="text-[10px] text-(--ink-500) uppercase">Password</p>
+                <p class="font-semibold text-(--ink-900) truncate">
+                  {{ showProvisionedPassword ? provisionedDb.password : '••••••••••••' }}
+                </p>
+              </div>
+              <div class="flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  aria-label="Tampilkan atau sembunyikan password database"
+                  class="p-1 text-(--ink-500) hover:text-(--ink-900) cursor-pointer"
+                  @click="showProvisionedPassword = !showProvisionedPassword"
+                >
+                  <EyeOff v-if="showProvisionedPassword" class="h-3.5 w-3.5" />
+                  <Eye v-else class="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Salin password database"
+                  class="p-1 text-(--ink-500) hover:text-(--ink-900) cursor-pointer"
+                  @click="copyCredential('pass', provisionedDb.password)"
+                >
+                  <Check v-if="copiedField === 'pass'" class="h-3.5 w-3.5 text-(--status-success-text)" />
+                  <Copy v-else class="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <p v-if="provisionedDb.isolation_note" class="text-[11px] text-(--ink-700)">
+            {{ provisionedDb.isolation_note }}
           </p>
-          <UiButton
-            variant="outline"
-            size="sm"
-            class="shrink-0"
-            :loading="provisioningDb"
-            @click="emit('provision-db')"
-          >
-            <Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Generate Database MySQL Otomatis</span>
-          </UiButton>
         </div>
       </div>
-    </div>
-
-    <!-- Catatan keamanan enkripsi -->
-    <div class="rounded-md border border-(--border) bg-[#fafbf5] px-4 py-3 flex items-start gap-2.5 text-xs text-(--ink-700)">
-      <Lock class="h-4 w-4 text-(--ink-700) shrink-0 mt-0.5" aria-hidden="true" />
-      <p class="leading-relaxed">
-        <strong class="font-semibold text-(--ink-900)">Keamanan variabel environment:</strong>
-        nilai bertipe rahasia (termasuk <code class="font-mono">DB_PASSWORD</code>) disembunyikan pada pratinjau setelah Anda menekan <em>Simpan dan deploy</em>.
-      </p>
     </div>
 
     <form id="submission-env-form" class="space-y-5" novalidate @submit.prevent="handleSubmit">

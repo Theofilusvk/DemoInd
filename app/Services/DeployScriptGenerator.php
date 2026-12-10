@@ -73,6 +73,15 @@ class DeployScriptGenerator
             default => "echo '==> Menjalankan migrasi database...'\nphp artisan migrate --force",
         };
 
+        $frontendBuildBlock = $slug === 'laravel' && $app->usesJsFrontend()
+            ? implode("\n", [
+                'if [ -f package.json ]; then',
+                '  if [ -f package-lock.json ]; then npm ci; else npm install; fi',
+                '  npm run build',
+                'fi',
+            ])
+            : "echo '==> Mode Blade murni (tanpa build Node/Vite)'";
+
         $replacements = [
             '{{APP_NAME}}' => $app->name,
             '{{APP_SLUG}}' => $app->slug,
@@ -84,6 +93,7 @@ class DeployScriptGenerator
             '{{GENERATED_AT}}' => now()->format('Y-m-d H:i:s T'),
             '{{ENV_BLOCK}}' => $envBlock,
             '{{DB_MIGRATE_BLOCK}}' => $dbMigrateBlock,
+            '{{FRONTEND_BUILD_BLOCK}}' => $frontendBuildBlock,
         ];
 
         $rendered = str_replace(array_keys($replacements), array_values($replacements), $template);
@@ -128,8 +138,33 @@ class DeployScriptGenerator
             '',
         ]);
 
-        $body = match ($slug) {
-            'laravel' => <<<'DOCKER'
+        $usesJsFrontend = $slug === 'laravel' && $app->usesJsFrontend();
+
+        $body = match (true) {
+            $slug === 'laravel' && $usesJsFrontend => <<<'DOCKER'
+FROM node:20-alpine AS frontend
+WORKDIR /app
+COPY package*.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    if [ -f package-lock.json ]; then npm ci; else npm install; fi
+COPY . .
+RUN npm run build
+
+FROM php:8.3-fpm-alpine
+RUN apk add --no-cache nginx libpng-dev libjpeg-turbo-dev libwebp-dev freetype-dev libzip-dev postgresql-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install -j$(nproc) gd zip pdo_mysql pdo_pgsql opcache
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+WORKDIR /var/www/html
+COPY . .
+COPY --from=frontend /app/public/build ./public/build
+RUN --mount=type=cache,target=/tmp/composer-cache \
+    COMPOSER_CACHE_DIR=/tmp/composer-cache composer install --no-dev --optimize-autoloader --no-interaction \
+    && chown -R www-data:www-data storage bootstrap/cache
+EXPOSE 80
+CMD ["php-fpm", "-F"]
+DOCKER,
+            $slug === 'laravel' => <<<'DOCKER'
 FROM php:8.3-fpm-alpine
 RUN apk add --no-cache nginx libpng-dev libjpeg-turbo-dev libwebp-dev freetype-dev libzip-dev postgresql-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
@@ -143,7 +178,7 @@ RUN --mount=type=cache,target=/tmp/composer-cache \
 EXPOSE 80
 CMD ["php-fpm", "-F"]
 DOCKER,
-            'php-native' => <<<'DOCKER'
+            $slug === 'php-native' => <<<'DOCKER'
 FROM php:8.3-fpm-alpine
 RUN apk add --no-cache nginx libpng-dev libjpeg-turbo-dev libwebp-dev freetype-dev postgresql-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
@@ -154,7 +189,7 @@ RUN chown -R www-data:www-data /var/www/html
 EXPOSE 80
 CMD ["php-fpm", "-F"]
 DOCKER,
-            'nodejs' => <<<'DOCKER'
+            $slug === 'nodejs' => <<<'DOCKER'
 FROM node:20-alpine
 WORKDIR /app
 COPY package*.json ./
@@ -165,7 +200,7 @@ USER node
 EXPOSE 3000
 CMD ["npm", "start"]
 DOCKER,
-            'vue', 'react' => <<<'DOCKER'
+            in_array($slug, ['vue', 'react'], true) => <<<'DOCKER'
 FROM node:20-alpine AS build
 WORKDIR /app
 COPY package*.json ./
@@ -199,6 +234,7 @@ DOCKER,
         $isStatic = in_array($slug, ['react', 'vue', 'static-html', 'static-vite'], true);
         $isNode = $slug === 'nodejs';
         $isPhpNative = $slug === 'php-native';
+        $usesJsFrontend = $slug === 'laravel' && $app->usesJsFrontend();
 
         if ($isNode) {
             $prerequisites = [
@@ -217,13 +253,13 @@ DOCKER,
             $prerequisites = [
                 'Ubuntu 22.04+ VPS dengan akses sudo',
                 'Nginx + PHP 8.3 FPM terpasang (Composer opsional)',
-                $hasDb ? 'MySQL / MariaDB server berjalan & database sudah dibuat' : 'Tanpa database (mode non-DB aktif)',
+                $hasDb ? 'MySQL / PostgreSQL server berjalan & database sudah dibuat' : 'Tanpa database (mode non-DB aktif)',
             ];
         } else {
             $prerequisites = [
                 'Ubuntu 22.04+ VPS dengan akses sudo',
-                'Nginx + PHP 8.3 FPM + Composer 2',
-                $hasDb ? 'MySQL / MariaDB server berjalan & database sudah dibuat' : 'Tanpa database (mode non-DB aktif)',
+                $usesJsFrontend ? 'Nginx + PHP 8.3 FPM + Composer 2 + Node.js 20 LTS (Vite build)' : 'Nginx + PHP 8.3 FPM + Composer 2',
+                $hasDb ? 'MySQL / PostgreSQL server berjalan & database sudah dibuat' : 'Tanpa database (mode non-DB aktif)',
             ];
         }
 
@@ -290,12 +326,17 @@ DOCKER,
         $isStatic = in_array($slug, ['react', 'vue', 'static-html', 'static-vite'], true);
         $isNode = $slug === 'nodejs';
         $isPhpNative = $slug === 'php-native';
+        $usesJsFrontend = $slug === 'laravel' && $app->usesJsFrontend();
 
         $prerequisites = [
             'Akun cPanel / DirectAdmin dengan akses File Manager',
             $isNode
                 ? 'Fitur Setup Node.js App aktif pada cPanel'
-                : ($isStatic ? 'Build lokal terlebih dahulu (npm run build) jika memakai React/Vue' : 'PHP 8.2/8.3 aktif di Select PHP Version cPanel'),
+                : ($isStatic
+                    ? 'Aset statis siap saji di root domain'
+                    : ($usesJsFrontend
+                        ? 'PHP 8.2/8.3 aktif + jalankan npm run build di lokal bila cPanel tidak menyediakan Node.js'
+                        : 'PHP 8.2/8.3 aktif di Select PHP Version cPanel')),
         ];
         if ($hasDb) {
             $prerequisites[] = 'Database MySQL & user dibuat lewat menu MySQL Database Wizard';

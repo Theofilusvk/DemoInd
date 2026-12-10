@@ -7,7 +7,6 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class UserResource extends JsonResource
 {
-    // Gkd password krn bahaya klo keluar di format JSON nya
     public function toArray(Request $request): array
     {
         return [
@@ -15,6 +14,9 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'role' => $this->role,
+            'avatar' => $this->avatar,
+            'is_verified' => (bool) $this->email_verified_at,
+            'has_google' => (bool) $this->google_id,
             'email_verified_at' => $this->email_verified_at,
             'created_at' => $this->created_at,
         ];

@@ -2,31 +2,31 @@
 const steps = [
   {
     number: '01',
-    title: 'Pilih stack',
+    title: 'Pilih stack & view',
     description:
-      'Tentukan jenis proyek yang ingin Anda jalankan. Untuk saat ini panduan dan runner otomatis tersedia penuh bagi Laravel.',
-    detail: 'Laravel · PHP 8.3 · Composer 2',
+      'Tentukan runtime proyek Anda: Laravel (Blade / Vue / React), PHP Native, Static HTML, atau Node.js.',
+    detail: '4 Stack Aktif · PHP 8.3 · Node 20',
   },
   {
     number: '02',
-    title: 'Susun folder',
+    title: 'Cek aturan & struktur',
     description:
-      'Cocokkan folder proyek dengan daftar wajib DemoInd atau unduh template struktur folder untuk memastikan file penting ada di root.',
-    detail: 'app/, public/index.php, artisan, .env.example',
+      'Cocokkan folder proyek dengan aturan spesifik stack. Stack statis tidak diminta .env atau node_modules.',
+    detail: 'Aturan presisi + auto-baca .env',
   },
   {
     number: '03',
     title: 'Upload zip',
     description:
-      'Kompres folder proyek menjadi satu arsip .zip maksimal 50 MB tanpa menyertakan file rahasia .env maupun folder vendor/.',
-    detail: 'Arsip .zip · Maksimal 50 MB',
+      'Unggah arsip .zip maksimal 50 MB. Aset gambar besar (>1920px / >500 KB) otomatis dioptimasi sebelum validasi.',
+    detail: 'Arsip .zip · Maks. 50 MB · Auto-resize',
   },
   {
     number: '04',
-    title: 'Validasi dan deploy',
+    title: 'DB terisolasi & skrip deploy',
     description:
-      'Sistem memeriksa aturan struktur, menampilkan saran bila ada kesalahan, lalu mengisi variabel environment terenkripsi hingga URL aktif.',
-    detail: 'namaapp.domain.com aktif otomatis',
+      'Buat user & database MySQL/PostgreSQL terisolasi per akun, lalu unduh skrip .sh, panduan .md, atau Dockerfile.',
+    detail: 'Siap Workbench, VPS, atau Docker',
   },
 ];
 </script>
@@ -44,11 +44,11 @@ const steps = [
         </p>
       </div>
 
-      <ol class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-px bg-(--border) border border-(--border) rounded-md overflow-hidden">
+      <ol class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <li
           v-for="step in steps"
           :key="step.number"
-          class="bg-(--card) p-6 flex flex-col justify-between gap-6"
+          class="rounded-xl border border-(--border) bg-(--card) p-6 flex flex-col justify-between gap-6 shadow-[0_1px_2px_rgba(28,36,23,0.03)]"
         >
           <div class="space-y-3">
             <span class="inline-block font-mono text-sm font-semibold text-(--ink-900) tabular-nums border-b-2 border-(--yellow-300) pb-0.5">

@@ -1,8 +1,10 @@
 <script setup>
+import { computed } from 'vue';
 import { ArrowLeft, ArrowRight, Check, Layers } from 'lucide-vue-next';
 import { UiBadge, UiButton, UiCard } from '@/components/ui';
+import { LARAVEL_VIEW_OPTIONS } from '@/utils/submissionHelpers';
 
-defineProps({
+const props = defineProps({
   stacks: {
     type: Array,
     default: () => [],
@@ -15,13 +17,40 @@ defineProps({
     type: String,
     default: 'laravel',
   },
+  laravelViews: {
+    type: Array,
+    default: () => ['blade'],
+  },
 });
 
-const emit = defineEmits(['update:selectedSlug', 'prev', 'next']);
+const emit = defineEmits(['update:selectedSlug', 'update:laravelViews', 'prev', 'next']);
+
+const visibleStacks = computed(() =>
+  props.stacks.filter((stack) => stack.is_active || !['vue', 'react'].includes(stack.slug)),
+);
+
+const isLaravelSelected = computed(() => props.selectedSlug === 'laravel');
+const hasValidLaravelViews = computed(
+  () => !isLaravelSelected.value || (Array.isArray(props.laravelViews) && props.laravelViews.length > 0),
+);
 
 function selectStack(stack) {
   if (!stack.is_active) return;
   emit('update:selectedSlug', stack.slug);
+}
+
+function isViewChecked(value) {
+  return Array.isArray(props.laravelViews) && props.laravelViews.includes(value);
+}
+
+function toggleLaravelView(value, checked) {
+  const current = new Set(Array.isArray(props.laravelViews) ? props.laravelViews : []);
+  if (checked) {
+    current.add(value);
+  } else {
+    current.delete(value);
+  }
+  emit('update:laravelViews', Array.from(current));
 }
 </script>
 
@@ -46,7 +75,7 @@ function selectStack(stack) {
 
     <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4" role="radiogroup" aria-label="Pilihan stack aplikasi">
       <button
-        v-for="stack in stacks"
+        v-for="stack in visibleStacks"
         :key="stack.slug"
         type="button"
         role="radio"
@@ -105,13 +134,70 @@ function selectStack(stack) {
       </button>
     </div>
 
+    <!-- Pilihan View / Frontend untuk Laravel (Checkbox Blade / Vue / React) -->
+    <div
+      v-if="isLaravelSelected && !loading"
+      class="rounded-md border border-(--border) bg-[#fafbf5] p-4 space-y-3"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="space-y-0.5">
+          <p class="text-sm font-semibold text-(--ink-900)">
+            Pilih View / Frontend Laravel
+          </p>
+          <p class="text-xs text-(--ink-500)">
+            Centang satu atau beberapa teknologi tampilan yang digunakan proyek Laravel Anda. Aturan Node/Vite hanya aktif jika Vue atau React dipilih.
+          </p>
+        </div>
+        <UiBadge variant="info" mono>
+          {{ laravelViews.length }} dipilih
+        </UiBadge>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <label
+          v-for="opt in LARAVEL_VIEW_OPTIONS"
+          :key="opt.value"
+          :class="[
+            'rounded-md border p-3 flex items-start gap-2.5 cursor-pointer transition-colors',
+            isViewChecked(opt.value)
+              ? 'border-(--ink-900) bg-(--card)'
+              : 'border-(--border) bg-(--card)/70 hover:border-(--ink-500)',
+          ]"
+        >
+          <input
+            type="checkbox"
+            :checked="isViewChecked(opt.value)"
+            class="mt-0.5 h-4 w-4 rounded-sm border-(--border) accent-(--ink-900) cursor-pointer"
+            @change="toggleLaravelView(opt.value, $event.target.checked)"
+          />
+          <span class="space-y-0.5 text-xs">
+            <span class="block font-semibold text-(--ink-900)">{{ opt.label }}</span>
+            <span class="block text-(--ink-500) leading-relaxed">{{ opt.description }}</span>
+          </span>
+        </label>
+      </div>
+
+      <p
+        v-if="!hasValidLaravelViews"
+        role="alert"
+        class="text-xs font-medium text-(--status-error-text)"
+      >
+        Pilih minimal 1 jenis view Laravel (Blade, Vue, atau React) sebelum melanjutkan.
+      </p>
+    </div>
+
     <div class="flex items-center justify-between gap-3 border-t border-(--border) pt-4">
       <UiButton variant="subtle" size="md" @click="emit('prev')">
         <ArrowLeft class="h-4 w-4" aria-hidden="true" />
         <span>Kembali</span>
       </UiButton>
 
-      <UiButton variant="primary" size="md" :disabled="!selectedSlug" @click="emit('next')">
+      <UiButton
+        variant="primary"
+        size="md"
+        :disabled="!selectedSlug || !hasValidLaravelViews"
+        @click="emit('next')"
+      >
         <span>Lanjut ke susunan folder</span>
         <ArrowRight class="h-4 w-4" aria-hidden="true" />
       </UiButton>
