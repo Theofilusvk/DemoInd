@@ -26,7 +26,7 @@ const props = defineProps({
 const emit = defineEmits(['update:selectedSlug', 'update:laravelViews', 'prev', 'next']);
 
 const visibleStacks = computed(() =>
-  props.stacks.filter((stack) => stack.is_active || !['vue', 'react'].includes(stack.slug)),
+  props.stacks.filter((stack) => !['vue', 'react'].includes(stack.slug)),
 );
 
 const isLaravelSelected = computed(() => props.selectedSlug === 'laravel');

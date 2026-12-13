@@ -55,7 +55,7 @@ export function formatLaravelViews(views = []) {
   return list.map((v) => labels[String(v).toLowerCase()] || v).join(', ');
 }
 
-export function buildIsolatedDbPreview(user, appName = '', requestedDbName = '') {
+export function buildIsolatedDbPreview(user, appName = '', appId = null) {
   const userId = user?.id ?? 'X';
   const rawUser = String(user?.name || user?.email?.split('@')[0] || 'user')
     .toLowerCase()
@@ -64,50 +64,51 @@ export function buildIsolatedDbPreview(user, appName = '', requestedDbName = '')
     .slice(0, 16) || 'user';
   const dbUsername = `u${userId}_${rawUser}`;
 
-  const rawDbSource = String(requestedDbName || '').trim() || slugifyAppName(appName) || 'aplikasi';
+  const rawDbSource = slugifyAppName(appName) || 'aplikasi';
   let sanitizedDb = rawDbSource
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
-  const prefix = `u${userId}_`;
-  if (sanitizedDb.startsWith(prefix)) {
-    sanitizedDb = sanitizedDb.slice(prefix.length).replace(/^_+|_+$/g, '');
+  const userPrefix = `u${userId}_`;
+  if (sanitizedDb.startsWith(userPrefix)) {
+    sanitizedDb = sanitizedDb.slice(userPrefix.length).replace(/^_+|_+$/g, '');
   }
-  const dbName = `${prefix}${(sanitizedDb || 'aplikasi').slice(0, 40)}`;
+  const idSegment = appId ? `a${appId}` : 'a{id}';
+  const dbName = `u${userId}_${idSegment}_${(sanitizedDb || 'aplikasi').slice(0, 36)}`;
 
   return { dbUsername, dbName };
 }
 
 export const DEPLOY_PIPELINE_STEPS = [
   {
-    key: 'extract',
-    label: 'Ekstrak arsip proyek',
-    detail: 'Membuka arsip .zip ke direktori rilis terisolasi.',
+    key: 'app',
+    label: 'Simpan informasi aplikasi',
+    detail: 'Memastikan data aplikasi, stack, dan pilihan view tersimpan di server.',
   },
   {
-    key: 'build',
-    label: 'Build dependensi',
-    detail: 'Memasang dependensi dari lockfile dan optimasi autoload.',
+    key: 'database',
+    label: 'Siapkan database terisolasi',
+    detail: 'Membuat user & database MySQL/PostgreSQL khusus akun Anda bila diaktifkan.',
   },
   {
-    key: 'migrate',
-    label: 'Siapkan & migrate database',
-    detail: 'Menyiapkan database MySQL/PostgreSQL dan migrasi bila aktif.',
+    key: 'env',
+    label: 'Enkripsi environment variables',
+    detail: 'Menyimpan konfigurasi .env dengan enkripsi aman untuk nilai rahasia.',
   },
   {
-    key: 'run',
-    label: 'Jalankan aplikasi',
-    detail: 'Memuat konfigurasi runtime dan menyalakan service aplikasi.',
+    key: 'docker',
+    label: 'Generate Dockerfile & skrip deploy',
+    detail: 'Menyusun Dockerfile dan skrip deploy sesuai stack serta arsip proyek.',
   },
   {
-    key: 'url',
-    label: 'Daftarkan URL subdomain',
-    detail: 'Menghubungkan subdomain publik beserta sertifikat HTTPS.',
+    key: 'activate',
+    label: 'Aktifkan paket deployment',
+    detail: 'Mendaftarkan rilis aktif dan mencatat log kesiapan container.',
   },
   {
-    key: 'health',
-    label: 'Cek kesehatan HTTP',
-    detail: 'Memastikan endpoint utama merespons 200 OK sebelum rilis diaktifkan.',
+    key: 'done',
+    label: 'Selesai & buka halaman detail',
+    detail: 'Menyegarkan daftar aplikasi dan mengarahkan Anda ke halaman Detail.',
   },
 ];
 

@@ -56,6 +56,7 @@ Route::prefix('auth')->group(function () {
 
 // Route buat Application, Environment Variable, dan Versioning
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('applications/check-availability', [ApplicationController::class, 'checkAvailability']);
     Route::apiResource('applications', ApplicationController::class);
     Route::apiResource('applications.env-vars', EnvironmentVariableController::class)
         ->shallow()
@@ -76,5 +77,4 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('applications/{application}/deployments', [DeploymentController::class, 'index']);
     Route::post('applications/{application}/deployments', [DeploymentController::class, 'store']);
     Route::post('applications/{application}/deployments/stop', [DeploymentController::class, 'stop']);
-    Route::post('applications/{application}/deployments/rollback', [DeploymentController::class, 'rollback']);
 });

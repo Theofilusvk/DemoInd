@@ -38,7 +38,7 @@ class DeploymentService
     public function deploy(
         Application $app,
         ?AppVersion $version = null,
-        string $target = 'vps',
+        string $target = 'docker',
         ?string $actionNote = null,
     ): Deployment {
         if (! $version) {
@@ -47,7 +47,7 @@ class DeploymentService
 
         if (! $version || $version->application_id !== $app->id || $version->status !== 'validated') {
             throw ValidationException::withMessages([
-                'app_version_id' => ['Belum ada versi arsip tervalidasi untuk di-deploy. Upload dan validasi arsip .zip terlebih dahulu.'],
+                'app_version_id' => ['Belum ada arsip tervalidasi untuk di-deploy. Upload dan validasi arsip .zip terlebih dahulu.'],
             ]);
         }
 
@@ -55,27 +55,32 @@ class DeploymentService
         $startedAt = now();
         $ts = $startedAt->format('Ymd_His');
         $baseDir = "deployments/{$app->id}";
-        $scriptPath = "{$baseDir}/deploy-{$app->slug}-{$version->version}-{$ts}.sh";
-        $logPath = "{$baseDir}/deploy-{$app->slug}-{$version->version}-{$ts}.log";
+        $scriptPath = "{$baseDir}/deploy-{$app->slug}-{$ts}.sh";
+        $dockerfilePath = "{$baseDir}/Dockerfile";
+        $logPath = "{$baseDir}/deploy-{$app->slug}-{$ts}.log";
 
         $script = $this->generator->generateScript($app, $version, $target, false);
+        $dockerfile = $this->generator->generateDockerfile($app, $version);
         Storage::disk('local')->put($scriptPath, $script);
+        Storage::disk('local')->put($dockerfilePath, $dockerfile);
 
         $appUrl = $this->generator->resolveAppUrl($app);
         $envCount = $app->environmentVariables()->count();
         $dbMode = $this->generator->hasDatabaseConfig($app) ? 'pakai database' : 'tanpa database';
-        $targetLabel = $target === 'shared_hosting' ? 'Shared Hosting (cPanel)' : 'VPS (Ubuntu / Nginx)';
+        $targetLabel = $target === 'vps'
+            ? 'VPS (Docker Engine + Nginx Reverse Proxy)'
+            : 'Docker Engine (Lokal)';
 
         $logLines = [
-            '[' . $startedAt->format('H:i:s') . "] Memulai deployment {$app->name} ({$version->version}) ke {$targetLabel}",
+            '[' . $startedAt->format('H:i:s') . "] Memulai deployment {$app->name} ({$version->original_name}) ke {$targetLabel}",
         ];
         if ($actionNote) {
             $logLines[] = '[' . $startedAt->format('H:i:s') . "] Catatan: {$actionNote}";
         }
         $logLines[] = '[' . $startedAt->format('H:i:s') . '] Stack: ' . ($app->stack?->name ?: '-') . " · Mode: {$dbMode}";
-        $logLines[] = '[' . $startedAt->format('H:i:s') . "] Mengemas {$envCount} environment variable & skrip {$scriptPath}";
-        $logLines[] = '[' . $startedAt->format('H:i:s') . "] Mengaktifkan versi {$version->version} sebagai rilis utama";
-        $logLines[] = '[' . $startedAt->format('H:i:s') . "] Deployment selesai dan aktif (200 OK) di {$appUrl}";
+        $logLines[] = '[' . $startedAt->format('H:i:s') . "] Mengemas {$envCount} environment variable, Dockerfile otomatis, & skrip {$scriptPath}";
+        $logLines[] = '[' . $startedAt->format('H:i:s') . "] Mengaktifkan arsip {$version->original_name} sebagai rilis aktif";
+        $logLines[] = '[' . $startedAt->format('H:i:s') . "] Deployment siap dijalankan (200 OK) di {$appUrl}";
 
         Storage::disk('local')->put($logPath, implode("\n", $logLines) . "\n");
 
@@ -116,24 +121,6 @@ class DeploymentService
         $app->update(['status' => 'stopped']);
 
         return $deployment->refresh()->load('appVersion');
-    }
-
-    public function rollback(Application $app, AppVersion $targetVersion): Deployment
-    {
-        if ($targetVersion->application_id !== $app->id || $targetVersion->status !== 'validated') {
-            throw ValidationException::withMessages([
-                'app_version_id' => ['Versi target rollback tidak ditemukan atau belum tervalidasi.'],
-            ]);
-        }
-
-        $latestTarget = $app->deployments()->first()?->target ?: 'vps';
-
-        return $this->deploy(
-            $app,
-            $targetVersion,
-            $latestTarget,
-            "Rollback ke versi {$targetVersion->version}",
-        );
     }
 
     public function readLogs(?Deployment $deployment): array

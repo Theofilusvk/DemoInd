@@ -5,7 +5,6 @@ import { AlertCircle, RefreshCw } from 'lucide-vue-next';
 import { UiButton } from '@/components/ui';
 import { useDeploymentsStore } from '@/stores/deployments';
 import { useToastStore } from '@/stores/toast';
-import { getPreviousRollbackTarget } from '@/utils/deploymentHelpers';
 import { formatValidationSummary } from '@/utils/submissionHelpers';
 import ActionConfirmDialog from './ActionConfirmDialog.vue';
 import DeploymentTable from './DeploymentTable.vue';
@@ -23,8 +22,6 @@ const confirmState = ref({
   open: false,
   action: null,
   deployment: null,
-  targetVersion: null,
-  targetVersionId: null,
 });
 
 const selectedUpload = computed(() =>
@@ -32,31 +29,23 @@ const selectedUpload = computed(() =>
 );
 
 const confirmMeta = computed(() => {
-  const { action, deployment, targetVersion } = confirmState.value;
+  const { action, deployment } = confirmState.value;
   if (!deployment) {
     return { title: '', description: '', confirmLabel: 'Lanjutkan', confirmVariant: 'primary' };
   }
   if (action === 'stop') {
     return {
       title: `Hentikan ${deployment.name}?`,
-      description: `Layanan ${deployment.name} (${deployment.active_version}) akan ditandai berhenti sehingga status menjadi stopped hingga Anda menjalankan ulang deploy.`,
+      description: `Layanan ${deployment.name} akan ditandai berhenti sehingga status menjadi stopped hingga Anda menjalankan ulang deploy.`,
       confirmLabel: 'Ya, hentikan layanan',
       confirmVariant: 'danger',
     };
   }
-  if (action === 'delete') {
-    return {
-      title: `Hapus ${deployment.name}?`,
-      description: `Draft/aplikasi ${deployment.name} beserta riwayat versi dan environment-nya akan dihapus permanen untuk membebaskan kuota akun Anda.`,
-      confirmLabel: 'Ya, hapus aplikasi',
-      confirmVariant: 'danger',
-    };
-  }
   return {
-    title: `Rollback ${deployment.name} ke ${targetVersion}?`,
-    description: `Aplikasi akan dikembalikan dari ${deployment.active_version} ke versi ${targetVersion}, skrip deploy diperbarui, dan log rollback dicatat.`,
-    confirmLabel: `Rollback ke ${targetVersion}`,
-    confirmVariant: 'primary',
+    title: `Hapus ${deployment.name}?`,
+    description: `Draft/aplikasi ${deployment.name} beserta arsip, database terisolasi, dan environment-nya akan dihapus permanen untuk membebaskan kuota akun Anda.`,
+    confirmLabel: 'Ya, hapus aplikasi',
+    confirmVariant: 'danger',
   };
 });
 
@@ -68,29 +57,11 @@ function openUpload(row) {
   uploadId.value = row.id;
 }
 
-function requestRollback(payload) {
-  const deployment = payload.deployment || payload;
-  const fallbackTarget = getPreviousRollbackTarget(deployment);
-  const targetVersion = payload.version || fallbackTarget?.version;
-  const targetVersionId = payload.versionId || fallbackTarget?.id;
-  if (!targetVersion || !targetVersionId) return;
-
-  confirmState.value = {
-    open: true,
-    action: 'rollback',
-    deployment,
-    targetVersion,
-    targetVersionId,
-  };
-}
-
 function requestStop(deployment) {
   confirmState.value = {
     open: true,
     action: 'stop',
     deployment,
-    targetVersion: null,
-    targetVersionId: null,
   };
 }
 
@@ -99,8 +70,6 @@ function requestDelete(deployment) {
     open: true,
     action: 'delete',
     deployment,
-    targetVersion: null,
-    targetVersionId: null,
   };
 }
 
@@ -109,13 +78,11 @@ function closeConfirm() {
     open: false,
     action: null,
     deployment: null,
-    targetVersion: null,
-    targetVersionId: null,
   };
 }
 
 async function handleConfirmAction() {
-  const { action, deployment, targetVersion, targetVersionId } = confirmState.value;
+  const { action, deployment } = confirmState.value;
   if (!deployment) return;
 
   if (action === 'stop') {
@@ -153,32 +120,13 @@ async function handleConfirmAction() {
         variant: 'error',
       });
     }
-    return;
-  }
-
-  if (action === 'rollback') {
-    const res = await deploymentsStore.rollbackDeployment(deployment.id, targetVersionId);
-    closeConfirm();
-    if (res.ok) {
-      toastStore.push({
-        title: `Rollback ${deployment.name} selesai`,
-        description: `Versi ${targetVersion} kini aktif kembali.`,
-        variant: 'success',
-      });
-    } else {
-      toastStore.push({
-        title: 'Rollback gagal',
-        description: res.message || 'Versi sebelumnya tidak dapat diaktifkan.',
-        variant: 'error',
-      });
-    }
   }
 }
 
-async function handleUploadVersion({ id, file, version, note, onProgress }) {
+async function handleUploadVersion({ id, file, note, onProgress }) {
   const res = await deploymentsStore.uploadNewVersion(
     id,
-    { file, version, notes: note },
+    { file, version: 'latest', notes: note },
     (evt) => {
       if (evt.total && onProgress) {
         onProgress(Math.round((evt.loaded * 100) / evt.total));
@@ -193,8 +141,8 @@ async function handleUploadVersion({ id, file, version, note, onProgress }) {
       : '';
     toastStore.push({
       title: passed
-        ? `Versi ${res.version.version} tervalidasi dan aktif`
-        : `Versi ${res.version.version} diunggah, validasi gagal`,
+        ? 'Arsip terbaru tervalidasi dan menggantikan file lama'
+        : 'Arsip diunggah, validasi gagal',
       description: passed
         ? `Arsip ${res.version.original_name} lulus semua aturan (${summaryText}).`
         : `Periksa detail validasi di halaman Detail (${summaryText}).`,
@@ -202,7 +150,7 @@ async function handleUploadVersion({ id, file, version, note, onProgress }) {
     });
   } else {
     toastStore.push({
-      title: 'Gagal mengunggah versi baru',
+      title: 'Gagal mengunggah ulang arsip',
       description: res.message || 'Periksa kembali arsip .zip Anda.',
       variant: 'error',
     });
@@ -249,7 +197,6 @@ async function handleUploadVersion({ id, file, version, note, onProgress }) {
       :action-loading-id="deploymentsStore.actionLoadingId"
       @detail="openDetail"
       @upload="openUpload"
-      @rollback="requestRollback"
       @stop="requestStop"
       @delete="requestDelete"
       @go-submission="emit('go-submission')"

@@ -12,6 +12,7 @@ import {
   Loader2,
   Plus,
   Rocket,
+  Save,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -28,6 +29,10 @@ import {
 } from '@/utils/submissionHelpers';
 
 const props = defineProps({
+  applicationId: {
+    type: [Number, String, null],
+    default: null,
+  },
   appName: {
     type: String,
     default: '',
@@ -60,10 +65,6 @@ const props = defineProps({
     type: String,
     default: 'mysql',
   },
-  requestedDbName: {
-    type: String,
-    default: '',
-  },
   provisionedDb: {
     type: Object,
     default: null,
@@ -74,7 +75,7 @@ const props = defineProps({
   },
   deployTarget: {
     type: String,
-    default: 'vps',
+    default: 'docker',
   },
   envKeys: {
     type: Array,
@@ -96,6 +97,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  savingDraft: {
+    type: Boolean,
+    default: false,
+  },
   deployStageIndex: {
     type: Number,
     default: -1,
@@ -105,13 +110,13 @@ const props = defineProps({
 const emit = defineEmits([
   'update:useDatabase',
   'update:dbEngine',
-  'update:requestedDbName',
   'update:deployTarget',
   'update-env',
   'add-custom-env',
   'update-custom-env',
   'remove-custom-env',
   'provision-db',
+  'save-draft',
   'prev',
   'deploy',
 ]);
@@ -139,7 +144,7 @@ const validation = computed(() =>
 const appSlug = computed(() => slugifyAppName(props.appName) || 'aplikasi-baru');
 const targetDomain = computed(() => `${appSlug.value}.domain.com`);
 const dbPreview = computed(() =>
-  buildIsolatedDbPreview(authStore.user, props.appName, props.requestedDbName),
+  buildIsolatedDbPreview(authStore.user, props.appName, props.applicationId),
 );
 const laravelViewsLabel = computed(() =>
   props.stackSlug === 'laravel' ? formatLaravelViews(props.laravelViews) : '',
@@ -172,19 +177,19 @@ async function copyCredential(key, value) {
 </script>
 
 <template>
-  <UiCard v-if="!deploying" padding="lg" class="space-y-5">
+  <UiCard v-if="!deploying" padding="lg" class="space-y-6">
     <div class="space-y-1 border-b border-(--border) pb-4">
       <h2 class="text-base font-semibold text-(--ink-900)">
         Langkah 5: Database, environment, dan deploy
       </h2>
       <p class="text-sm text-(--ink-500)">
-        Tinjau ringkasan submission, buat user &amp; database terisolasi (MySQL / PostgreSQL), lalu lengkapi variabel environment untuk <code class="font-mono text-xs text-(--ink-900)">{{ targetDomain }}</code>.
+        Tinjau ringkasan submission, buat user &amp; database terisolasi otomatis (MySQL / PostgreSQL), lalu lengkapi variabel environment untuk <code class="font-mono text-xs text-(--ink-900)">{{ targetDomain }}</code>.
       </p>
     </div>
 
     <!-- Ringkasan Submission sebelum simpan akhir -->
     <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-(--border) border border-(--border) rounded-md overflow-hidden">
-      <div class="bg-[#fafbf5] p-3">
+      <div class="bg-[#fafbf5] p-3.5">
         <dt class="text-[11px] uppercase tracking-wide text-(--ink-500)">Aplikasi</dt>
         <dd class="mt-0.5 text-xs font-semibold text-(--ink-900) truncate">
           {{ appName || '—' }}
@@ -193,7 +198,7 @@ async function copyCredential(key, value) {
           {{ targetDomain }}
         </dd>
       </div>
-      <div class="bg-[#fafbf5] p-3">
+      <div class="bg-[#fafbf5] p-3.5">
         <dt class="text-[11px] uppercase tracking-wide text-(--ink-500)">Stack</dt>
         <dd class="mt-0.5 text-xs font-semibold text-(--ink-900)">
           {{ stackName || stackSlug || '—' }}
@@ -202,16 +207,13 @@ async function copyCredential(key, value) {
           View: {{ laravelViewsLabel }}
         </dd>
       </div>
-      <div class="bg-[#fafbf5] p-3">
+      <div class="bg-[#fafbf5] p-3.5">
         <dt class="text-[11px] uppercase tracking-wide text-(--ink-500)">Arsip tervalidasi</dt>
         <dd class="mt-0.5 font-mono text-xs font-semibold text-(--ink-900) truncate">
-          {{ uploadedVersionTag || '—' }}
-        </dd>
-        <dd class="font-mono text-[11px] text-(--ink-500) truncate">
           {{ uploadedFileName || 'Belum ada arsip' }}
         </dd>
       </div>
-      <div class="bg-[#fafbf5] p-3">
+      <div class="bg-[#fafbf5] p-3.5">
         <dt class="text-[11px] uppercase tracking-wide text-(--ink-500)">Mode database</dt>
         <dd class="mt-0.5 text-xs font-semibold text-(--ink-900)">
           {{ useDatabase ? (dbEngine === 'pgsql' ? 'PostgreSQL' : 'MySQL') : 'Tanpa database' }}
@@ -220,7 +222,7 @@ async function copyCredential(key, value) {
     </dl>
 
     <!-- Toggle & Provisioning Database Terisolasi (MySQL / PostgreSQL) -->
-    <div class="rounded-md border border-(--border) bg-(--card) p-4 space-y-4">
+    <div class="rounded-md border border-(--border) bg-(--card) p-5 space-y-5">
       <div class="flex items-start gap-3">
         <input
           id="use-database-toggle"
@@ -240,24 +242,24 @@ async function copyCredential(key, value) {
         </label>
       </div>
 
-      <div v-if="useDatabase && hasDatabasePreset" class="border-t border-(--border) pt-3.5 space-y-3.5">
+      <div v-if="useDatabase && hasDatabasePreset" class="border-t border-(--border) pt-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="text-xs font-semibold text-(--ink-900)">
-            1. Pilih tipe database (MySQL / PostgreSQL)
+            Pilih tipe database (MySQL / PostgreSQL)
           </p>
-          <UiBadge variant="neutral" mono>
-            User: {{ dbPreview.dbUsername }} · DB: {{ dbPreview.dbName }}
-          </UiBadge>
+          <span class="text-[11px] text-(--ink-500)">
+            Nama DB otomatis dibuat dari ID aplikasi &amp; slug
+          </span>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
             v-for="engine in APPROVED_DB_ENGINES"
             :key="engine.value"
             type="button"
             :aria-pressed="dbEngine === engine.value ? 'true' : 'false'"
             :class="[
-              'rounded-md border px-3.5 py-2.5 text-left transition-colors cursor-pointer flex items-center justify-between',
+              'rounded-md border px-4 py-3 text-left transition-colors cursor-pointer flex items-center justify-between',
               dbEngine === engine.value
                 ? 'border-(--ink-900) bg-[#fafcf2]'
                 : 'border-(--border) bg-(--card) hover:border-(--ink-500)',
@@ -265,21 +267,24 @@ async function copyCredential(key, value) {
             @click="emit('update:dbEngine', engine.value)"
           >
             <span class="text-xs font-semibold text-(--ink-900)">{{ engine.label }}</span>
-            <span class="font-mono text-[11px] text-(--ink-500)">Port {{ engine.defaultPort }}</span>
+            <Check
+              v-if="dbEngine === engine.value"
+              class="h-4 w-4 text-(--ink-900)"
+              aria-hidden="true"
+            />
           </button>
         </div>
 
-        <div class="rounded-md border border-(--border) bg-[#fafbf5] p-3.5 space-y-3">
-          <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-end">
-            <UiInput
-              :model-value="requestedDbName"
-              label="2. Nama Database Aplikasi (opsional, otomatis dinamespace per akun)"
-              name="requested_db_name"
-              mono
-              :placeholder="appSlug.replace(/-/g, '_')"
-              hint="Sistem otomatis membuat user khusus akun Anda dan memberi akses hanya ke DB ini."
-              @update:model-value="emit('update:requestedDbName', $event)"
-            />
+        <div class="rounded-md border border-(--border) bg-[#fafbf5] p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <p class="text-xs font-semibold text-(--ink-900)">
+                Identitas Database Otomatis
+              </p>
+              <p class="font-mono text-xs text-(--ink-700)">
+                User: <strong class="text-(--ink-900)">{{ dbPreview.dbUsername }}</strong> · DB: <strong class="text-(--ink-900)">{{ dbPreview.dbName }}</strong>
+              </p>
+            </div>
 
             <UiButton
               variant="outline"
@@ -293,10 +298,10 @@ async function copyCredential(key, value) {
             </UiButton>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 text-[11px] text-(--ink-700)">
+          <div class="flex flex-wrap items-center gap-2 text-[11px] text-(--ink-700) pt-1 border-t border-(--border)/60">
             <ShieldCheck class="h-3.5 w-3.5 text-(--status-success-text) shrink-0" aria-hidden="true" />
             <span>
-              Isolasi multi-tenant: User <code class="font-mono font-semibold text-(--ink-900)">{{ dbPreview.dbUsername }}</code> hanya dapat mengakses database milik Anda (<code class="font-mono font-semibold text-(--ink-900)">{{ dbPreview.dbName }}</code>) dan bisa dibuka di MySQL Workbench / pgAdmin.
+              Isolasi multi-tenant: User <code class="font-mono font-semibold text-(--ink-900)">{{ dbPreview.dbUsername }}</code> hanya dapat mengakses database milik aplikasi Anda dan siap dibuka di MySQL Workbench / pgAdmin.
             </span>
           </div>
         </div>
@@ -304,7 +309,7 @@ async function copyCredential(key, value) {
         <!-- Panel kredensial DB yang berhasil di-provision (Workbench / pgAdmin ready) -->
         <div
           v-if="provisionedDb"
-          class="rounded-md border border-(--status-success-text)/35 bg-(--status-success-bg)/55 p-3.5 space-y-2.5"
+          class="rounded-md border border-(--status-success-text)/35 bg-(--status-success-bg)/55 p-4 space-y-3"
         >
           <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="text-xs font-semibold text-(--ink-900) inline-flex items-center gap-1.5">
@@ -316,12 +321,12 @@ async function copyCredential(key, value) {
             </UiBadge>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs font-mono">
-            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-1.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono">
+            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-2">
               <p class="text-[10px] text-(--ink-500) uppercase">Host : Port</p>
               <p class="font-semibold text-(--ink-900) truncate">{{ provisionedDb.host }}:{{ provisionedDb.port }}</p>
             </div>
-            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-1.5 flex items-center justify-between gap-1">
+            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-2 flex items-center justify-between gap-1">
               <div class="min-w-0">
                 <p class="text-[10px] text-(--ink-500) uppercase">Database</p>
                 <p class="font-semibold text-(--ink-900) truncate">{{ provisionedDb.database }}</p>
@@ -336,7 +341,7 @@ async function copyCredential(key, value) {
                 <Copy v-else class="h-3.5 w-3.5" />
               </button>
             </div>
-            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-1.5 flex items-center justify-between gap-1">
+            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-2 flex items-center justify-between gap-1">
               <div class="min-w-0">
                 <p class="text-[10px] text-(--ink-500) uppercase">Username</p>
                 <p class="font-semibold text-(--ink-900) truncate">{{ provisionedDb.username }}</p>
@@ -351,7 +356,7 @@ async function copyCredential(key, value) {
                 <Copy v-else class="h-3.5 w-3.5" />
               </button>
             </div>
-            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-1.5 flex items-center justify-between gap-1">
+            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-2 flex items-center justify-between gap-1">
               <div class="min-w-0">
                 <p class="text-[10px] text-(--ink-500) uppercase">Password</p>
                 <p class="font-semibold text-(--ink-900) truncate">
@@ -388,41 +393,45 @@ async function copyCredential(key, value) {
       </div>
     </div>
 
-    <form id="submission-env-form" class="space-y-5" novalidate @submit.prevent="handleSubmit">
-      <!-- Target server deploy -->
-      <fieldset class="space-y-2">
+    <form id="submission-env-form" class="space-y-6 pt-2" novalidate @submit.prevent="handleSubmit">
+      <!-- Target server deploy (Docker Engine Lokal vs VPS Docker + Nginx) -->
+      <fieldset class="space-y-2.5">
         <legend class="text-xs font-semibold uppercase tracking-wide text-(--ink-500)">
           Target Panduan &amp; Skrip Deploy
         </legend>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
             type="button"
+            :aria-pressed="deployTarget === 'docker' ? 'true' : 'false'"
+            :class="[
+              'rounded-md border p-3.5 text-left transition-colors cursor-pointer',
+              deployTarget === 'docker'
+                ? 'border-(--ink-900) bg-[#fafcf2]'
+                : 'border-(--border) bg-(--card) hover:border-(--ink-500)',
+            ]"
+            @click="emit('update:deployTarget', 'docker')"
+          >
+            <p class="text-xs font-semibold text-(--ink-900)">Docker Engine (Lokal)</p>
+            <p class="mt-1 text-xs text-(--ink-500) leading-relaxed">
+              Container lokal otomatis via Docker Engine (Dockerfile + batas CPU/RAM + .env).
+            </p>
+          </button>
+
+          <button
+            type="button"
             :aria-pressed="deployTarget === 'vps' ? 'true' : 'false'"
             :class="[
-              'rounded-md border p-3 text-left transition-colors cursor-pointer',
+              'rounded-md border p-3.5 text-left transition-colors cursor-pointer',
               deployTarget === 'vps'
                 ? 'border-(--ink-900) bg-[#fafcf2]'
                 : 'border-(--border) bg-(--card) hover:border-(--ink-500)',
             ]"
             @click="emit('update:deployTarget', 'vps')"
           >
-            <p class="text-xs font-semibold text-(--ink-900)">VPS (Ubuntu / Nginx)</p>
-            <p class="mt-0.5 text-xs text-(--ink-500)">Skrip bash .sh otomatis + Nginx + SSL Certbot.</p>
-          </button>
-
-          <button
-            type="button"
-            :aria-pressed="deployTarget === 'shared_hosting' ? 'true' : 'false'"
-            :class="[
-              'rounded-md border p-3 text-left transition-colors cursor-pointer',
-              deployTarget === 'shared_hosting'
-                ? 'border-(--ink-900) bg-[#fafcf2]'
-                : 'border-(--border) bg-(--card) hover:border-(--ink-500)',
-            ]"
-            @click="emit('update:deployTarget', 'shared_hosting')"
-          >
-            <p class="text-xs font-semibold text-(--ink-900)">Shared Hosting (cPanel)</p>
-            <p class="mt-0.5 text-xs text-(--ink-500)">Panduan File Manager, Document Root &amp; MySQL Wizard.</p>
+            <p class="text-xs font-semibold text-(--ink-900)">VPS Server (Docker + Nginx)</p>
+            <p class="mt-1 text-xs text-(--ink-500) leading-relaxed">
+              Deploy container Docker ke server Linux/VPS dengan reverse proxy Nginx &amp; HTTPS.
+            </p>
           </button>
         </div>
       </fieldset>
@@ -556,27 +565,60 @@ async function copyCredential(key, value) {
       </section>
     </form>
 
-    <div class="flex items-center justify-between gap-3 border-t border-(--border) pt-4">
-      <UiButton variant="subtle" size="md" @click="emit('prev')">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-(--border) pt-4">
+      <UiButton variant="subtle" size="md" :disabled="deploying || provisioningDb || savingDraft" @click="emit('prev')">
         <ArrowLeft class="h-4 w-4" aria-hidden="true" />
         <span>Kembali</span>
       </UiButton>
 
-      <UiButton type="submit" form="submission-env-form" variant="primary" size="md">
-        <Rocket class="h-4 w-4" aria-hidden="true" />
-        <span>Simpan dan deploy</span>
-      </UiButton>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <UiButton
+          type="button"
+          variant="outline"
+          size="md"
+          :loading="savingDraft"
+          :disabled="deploying || provisioningDb || savingDraft"
+          @click="emit('save-draft')"
+        >
+          <Save class="h-4 w-4" aria-hidden="true" />
+          <span>Simpan draft</span>
+        </UiButton>
+
+        <UiButton
+          type="submit"
+          form="submission-env-form"
+          variant="primary"
+          size="md"
+          :loading="deploying"
+          :disabled="deploying || provisioningDb || savingDraft"
+        >
+          <Rocket class="h-4 w-4" aria-hidden="true" />
+          <span>Simpan dan deploy</span>
+        </UiButton>
+      </div>
     </div>
   </UiCard>
 
-  <!-- Panel progres langkah deployment -->
+  <!-- Panel progres langkah deployment (Real-time loading state) -->
   <UiCard v-else padding="lg" class="space-y-5">
+    <div class="rounded-md border border-(--status-info-text)/25 bg-(--status-info-bg)/70 px-4 py-3 flex items-center gap-3">
+      <Loader2 class="h-5 w-5 text-(--status-info-text) animate-spin shrink-0" aria-hidden="true" />
+      <div class="space-y-0.5">
+        <p class="text-sm font-semibold text-(--ink-900)">
+          Sedang memproses submission &amp; menyiapkan paket Docker...
+        </p>
+        <p class="text-xs text-(--ink-700)">
+          Mohon tunggu hingga proses selesai. Jangan tutup atau refresh halaman ini.
+        </p>
+      </div>
+    </div>
+
     <div class="space-y-1 border-b border-(--border) pb-4">
       <h2 class="text-base font-semibold text-(--ink-900)">
         Menyimpan konfigurasi {{ targetDomain }}
       </h2>
       <p class="text-sm text-(--ink-500)">
-        Mohon tunggu sebentar. Anda akan diarahkan ke halaman detail aplikasi setelah selesai.
+        Anda akan diarahkan ke halaman detail aplikasi setelah seluruh tahapan selesai.
       </p>
     </div>
 

@@ -32,7 +32,6 @@ defineProps({
 const emit = defineEmits([
   'detail',
   'upload',
-  'rollback',
   'stop',
   'delete',
   'go-submission',
@@ -41,7 +40,7 @@ const emit = defineEmits([
 
 const columns = [
   { key: 'name', label: 'Aplikasi' },
-  { key: 'active_version', label: 'Versi', mono: true },
+  { key: 'active_version', label: 'Arsip', mono: true },
   { key: 'status', label: 'Status' },
   { key: 'last_deployed_at', label: 'Diperbarui', mono: true },
   { key: 'actions', label: 'Aksi', align: 'right' },
@@ -100,8 +99,8 @@ function stripProtocol(url) {
     </template>
 
     <template #cell-active_version="{ row }">
-      <span class="font-mono text-xs font-medium text-(--ink-900) tabular-nums whitespace-nowrap">
-        {{ row.active_version }}
+      <span class="font-mono text-xs font-medium text-(--ink-900) tabular-nums whitespace-nowrap max-w-[160px] truncate block" :title="row.current_version?.original_name || row.active_version">
+        {{ row.current_version?.original_name || row.active_version }}
       </span>
     </template>
 
@@ -129,8 +128,8 @@ function stripProtocol(url) {
 
         <button
           type="button"
-          :aria-label="`Upload versi baru ${row.name}`"
-          title="Upload versi baru"
+          :aria-label="`Upload ulang arsip ${row.name}`"
+          title="Upload ulang arsip (.zip)"
           :disabled="actionLoadingId === row.id"
           class="h-7 w-7 inline-flex items-center justify-center rounded-lg border border-(--border) bg-(--card) text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-900) shrink-0 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
           @click="emit('upload', row)"

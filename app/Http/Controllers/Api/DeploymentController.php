@@ -45,7 +45,7 @@ class DeploymentController extends Controller
         }
 
         $data = $request->validated();
-        $target = $data['target'] ?? 'vps';
+        $target = $this->normalizeTarget($data['target'] ?? 'docker');
         $version = ! empty($data['app_version_id'])
             ? AppVersion::find($data['app_version_id'])
             : null;
@@ -72,25 +72,6 @@ class DeploymentController extends Controller
         ], 'Aplikasi berhasil dihentikan');
     }
 
-    public function rollback(Request $request, Application $application): JsonResponse
-    {
-        if ($application->user_id !== $request->user()->id) {
-            return $this->fail('Akses ditolak', 403);
-        }
-
-        $validated = $request->validate([
-            'app_version_id' => ['required', 'integer', 'exists:app_versions,id'],
-        ]);
-
-        $targetVersion = AppVersion::findOrFail($validated['app_version_id']);
-        $deployment = $this->deployments->rollback($application, $targetVersion);
-
-        return $this->ok([
-            'deployment' => new DeploymentResource($deployment),
-            'logs' => $this->deployments->readLogs($deployment),
-        ], "Rollback ke {$targetVersion->version} berhasil");
-    }
-
     public function guide(Request $request, Application $application): JsonResponse
     {
         if ($application->user_id !== $request->user()->id) {
@@ -108,7 +89,7 @@ class DeploymentController extends Controller
 
         return $this->ok([
             'application_id' => $application->id,
-            'version' => $version?->version ?: 'v1.0.0',
+            'version' => $version?->version ?: 'latest',
             'stack_slug' => $application->stack?->slug ?: 'default',
             'stack_name' => $application->stack?->name ?: 'Custom',
             'has_database' => $this->generator->hasDatabaseConfig($application),
@@ -117,8 +98,8 @@ class DeploymentController extends Controller
             'script_preview' => $scriptPreview,
             'dockerfile_preview' => $dockerfilePreview,
             'guides' => [
+                'docker' => $guideData['docker'],
                 'vps' => $guideData['vps'],
-                'shared_hosting' => $guideData['shared_hosting'],
             ],
         ], 'Panduan dan skrip deploy aplikasi');
     }
@@ -185,13 +166,11 @@ class DeploymentController extends Controller
 
         $validated = $request->validate([
             'engine' => ['sometimes', 'in:mysql,pgsql'],
-            'database_name' => ['nullable', 'string', 'max:48', 'regex:/^[a-zA-Z0-9_-]+$/'],
         ]);
         $engine = $validated['engine'] ?? 'mysql';
-        $requestedDbName = $validated['database_name'] ?? null;
 
         try {
-            $result = $this->dbProvisioner->provision($application, $engine, $requestedDbName);
+            $result = $this->dbProvisioner->provision($application, $engine);
         } catch (RuntimeException $e) {
             return $this->fail($e->getMessage(), 422);
         } catch (PDOException $e) {
@@ -218,6 +197,6 @@ class DeploymentController extends Controller
 
     private function normalizeTarget(?string $target): string
     {
-        return $target === 'shared_hosting' ? 'shared_hosting' : 'vps';
+        return $target === 'vps' ? 'vps' : 'docker';
     }
 }

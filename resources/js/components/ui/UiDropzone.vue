@@ -136,7 +136,7 @@ function clearFile() {
               Seret arsip proyek <span class="font-mono">.zip</span> ke area ini
             </p>
             <p class="mt-0.5 text-xs text-(--ink-500)">
-              Ukuran maksimal {{ maxSizeMb }} MB. Sertakan <span class="font-mono">.env.example</span> dan pastikan folder <span class="font-mono">vendor/</span> tidak ikut terkompres.
+              Ukuran maksimal {{ maxSizeMb }} MB. Pastikan struktur folder arsip <span class="font-mono">.zip</span> sesuai stack pilihan Anda.
             </p>
           </div>
         </div>

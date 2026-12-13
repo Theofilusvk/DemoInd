@@ -62,9 +62,9 @@ const CATEGORIES = [
   },
   {
     id: 'deploy',
-    label: 'Deploy VPS, cPanel & Docker',
+    label: 'Deploy Docker Engine & VPS',
     icon: Server,
-    keywords: 'vps ubuntu nginx shared hosting cpanel skrip bash dockerfile docker desktop wsl2',
+    keywords: 'docker engine lokal vps ubuntu nginx reverse proxy skrip bash dockerfile docker desktop wsl2',
   },
   {
     id: 'keamanan',
@@ -602,7 +602,7 @@ onBeforeUnmount(() => {
             <div class="space-y-1">
               <p class="font-mono text-xs text-(--ink-500)">05 · Eksekusi Rilis</p>
               <h2 class="text-xl font-semibold text-(--ink-900)">
-                Deploy ke VPS Ubuntu, Shared Hosting cPanel, atau Docker Lokal
+                Deploy via Docker Engine Lokal atau VPS (Docker + Nginx)
               </h2>
             </div>
 

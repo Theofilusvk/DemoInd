@@ -27,7 +27,7 @@ export const useWizardStore = defineStore('wizard', () => {
   const envKeys = ref([]);
   const envValues = ref({});
   const customEnvVars = ref([]);
-  const deployTarget = ref('vps');
+  const deployTarget = ref('docker');
   const deploying = ref(false);
   const deployStageIndex = ref(-1);
 
@@ -226,7 +226,7 @@ export const useWizardStore = defineStore('wizard', () => {
     envKeys.value = [];
     envValues.value = {};
     customEnvVars.value = [];
-    deployTarget.value = 'vps';
+    deployTarget.value = 'docker';
     deploying.value = false;
     deployStageIndex.value = -1;
   }

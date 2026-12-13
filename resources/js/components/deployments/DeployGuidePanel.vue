@@ -37,7 +37,7 @@ const emit = defineEmits(['deploy']);
 
 const toastStore = useToastStore();
 
-const activeTarget = ref('vps');
+const activeTarget = ref('docker');
 const guideData = ref(null);
 const loading = ref(false);
 const loadError = ref('');
@@ -47,7 +47,7 @@ const copiedStepIndex = ref(-1);
 const downloadingScript = ref(false);
 const downloadingGuide = ref(false);
 const downloadingDockerfile = ref(false);
-const showDockerfile = ref(false);
+const showDockerfile = ref(true);
 
 const activeGuide = computed(() => guideData.value?.guides?.[activeTarget.value] ?? null);
 
@@ -231,6 +231,20 @@ async function handleDownloadGuide() {
       <button
         type="button"
         role="tab"
+        :aria-selected="activeTarget === 'docker' ? 'true' : 'false'"
+        :class="[
+          'h-7 px-3 rounded-sm text-xs font-medium transition-colors cursor-pointer',
+          activeTarget === 'docker'
+            ? 'bg-(--ink-900) text-white'
+            : 'text-(--ink-700) hover:text-(--ink-900)',
+        ]"
+        @click="activeTarget = 'docker'"
+      >
+        Docker Engine (Lokal)
+      </button>
+      <button
+        type="button"
+        role="tab"
         :aria-selected="activeTarget === 'vps' ? 'true' : 'false'"
         :class="[
           'h-7 px-3 rounded-sm text-xs font-medium transition-colors cursor-pointer',
@@ -240,21 +254,7 @@ async function handleDownloadGuide() {
         ]"
         @click="activeTarget = 'vps'"
       >
-        VPS (Ubuntu / Nginx)
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTarget === 'shared_hosting' ? 'true' : 'false'"
-        :class="[
-          'h-7 px-3 rounded-sm text-xs font-medium transition-colors cursor-pointer',
-          activeTarget === 'shared_hosting'
-            ? 'bg-(--ink-900) text-white'
-            : 'text-(--ink-700) hover:text-(--ink-900)',
-        ]"
-        @click="activeTarget = 'shared_hosting'"
-      >
-        Shared Hosting (cPanel)
+        VPS (Docker + Nginx)
       </button>
     </div>
 

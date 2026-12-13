@@ -114,21 +114,23 @@ class DatabaseProvisionerIsolationTest extends TestCase
         $queries = [];
         $service = $this->makeSpyService($queries);
 
-        $res1 = $service->provision($app1, 'mysql', 'kasir_db');
-        $res2 = $service->provision($app2, 'mysql', 'toko_db');
+        $res1 = $service->provision($app1, 'mysql');
+        $res2 = $service->provision($app2, 'mysql');
 
         $expectedUser = "u{$userA->id}_andi_wijaya";
+        $expectedDb1 = "u{$userA->id}_a{$app1->id}_kasir_warung";
+        $expectedDb2 = "u{$userA->id}_a{$app2->id}_toko_buku";
         $this->assertSame($expectedUser, $res1['username']);
-        $this->assertSame("u{$userA->id}_kasir_db", $res1['database']);
+        $this->assertSame($expectedDb1, $res1['database']);
         $this->assertSame($expectedUser, $res2['username']);
         $this->assertSame($res1['password'], $res2['password']);
-        $this->assertSame("u{$userA->id}_toko_db", $res2['database']);
+        $this->assertSame($expectedDb2, $res2['database']);
 
         $allSql = implode("\n", array_column($queries, 'sql'));
         $this->assertStringContainsString("'{$expectedUser}'@'%'", $allSql);
         $this->assertStringContainsString("'{$expectedUser}'@'localhost'", $allSql);
         $this->assertStringContainsString("'{$expectedUser}'@'127.0.0.1'", $allSql);
-        $this->assertStringContainsString("GRANT ALL PRIVILEGES ON `u{$userA->id}_kasir_db`.* TO '{$expectedUser}'@'%'", $allSql);
+        $this->assertStringContainsString("GRANT ALL PRIVILEGES ON `{$expectedDb1}`.* TO '{$expectedUser}'@'%'", $allSql);
         $this->assertStringNotContainsString('ON *.*', $allSql);
         $this->assertStringNotContainsString('WITH GRANT OPTION', $allSql);
     }
@@ -150,9 +152,9 @@ class DatabaseProvisionerIsolationTest extends TestCase
         $queries = [];
         $service = $this->makeSpyService($queries);
 
-        $res = $service->provision($app, 'pgsql', 'kampus');
+        $res = $service->provision($app, 'pgsql');
         $expectedUser = "u{$user->id}_budi_santoso";
-        $expectedDb = "u{$user->id}_kampus";
+        $expectedDb = "u{$user->id}_a{$app->id}_portal_kampus";
 
         $this->assertSame('pgsql', $res['engine']);
         $this->assertSame($expectedUser, $res['username']);

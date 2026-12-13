@@ -38,7 +38,6 @@ const deletingId = ref(null);
 const formError = ref('');
 
 const dbEngine = ref('mysql');
-const dbNameInput = ref('');
 const provisionedBanner = ref(null);
 
 const form = reactive({
@@ -139,7 +138,6 @@ async function handleProvisionDb() {
     const res = await applicationApi.provisionDatabase(
       props.applicationId,
       dbEngine.value,
-      dbNameInput.value,
     );
     provisionedBanner.value = res;
     await fetchEnvVars();
@@ -205,24 +203,21 @@ async function handleDelete(item) {
     </div>
 
     <!-- Bar Provisioning Database Terisolasi (MySQL / PostgreSQL) -->
-    <div class="rounded-md border border-(--border) bg-[#fafbf5] p-3 space-y-2.5">
-      <div class="flex flex-wrap items-center gap-2">
-        <select
-          v-model="dbEngine"
-          aria-label="Pilih tipe database"
-          class="h-8 rounded-md border border-(--border) bg-(--card) px-2.5 text-xs font-medium text-(--ink-900)"
-        >
-          <option value="mysql">MySQL (3306)</option>
-          <option value="pgsql">PostgreSQL (5432)</option>
-        </select>
-
-        <input
-          v-model="dbNameInput"
-          type="text"
-          aria-label="Nama database opsional"
-          placeholder="Nama DB (opsional)"
-          class="h-8 flex-1 min-w-[140px] rounded-md border border-(--border) bg-(--card) px-2.5 font-mono text-xs text-(--ink-900) placeholder:text-(--ink-300)"
-        />
+    <div class="rounded-md border border-(--border) bg-[#fafbf5] p-3.5 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <select
+            v-model="dbEngine"
+            aria-label="Pilih tipe database"
+            class="h-8 rounded-md border border-(--border) bg-(--card) px-2.5 text-xs font-medium text-(--ink-900)"
+          >
+            <option value="mysql">MySQL</option>
+            <option value="pgsql">PostgreSQL</option>
+          </select>
+          <span class="text-xs text-(--ink-500)">
+            Nama DB otomatis dibuat dari ID aplikasi &amp; slug.
+          </span>
+        </div>
 
         <UiButton
           variant="outline"

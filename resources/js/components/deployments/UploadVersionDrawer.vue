@@ -1,8 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { ArrowRight, Upload } from 'lucide-vue-next';
-import { UiButton, UiDrawer, UiDropzone, UiInput } from '@/components/ui';
-import { bumpMinorVersion } from '@/utils/deploymentHelpers';
+import { Lock, RefreshCw, Upload } from 'lucide-vue-next';
+import { UiBadge, UiButton, UiDrawer, UiDropzone, UiInput } from '@/components/ui';
+import { formatLaravelViews } from '@/utils/submissionHelpers';
 
 const props = defineProps({
   open: {
@@ -23,14 +23,17 @@ const emit = defineEmits(['close', 'submit']);
 
 const rawFile = ref(null);
 const selectedFile = ref(null);
-const versionTag = ref('');
 const note = ref('');
 const errorMessage = ref('');
 const progress = ref(0);
 
-const nextVersion = computed(() =>
-  props.deployment ? bumpMinorVersion(props.deployment.active_version) : 'v1.0.0',
-);
+const stackBadge = computed(() => {
+  if (!props.deployment) return '';
+  if (props.deployment.stack_slug === 'laravel') {
+    return `${props.deployment.stack} (${formatLaravelViews(props.deployment.laravel_views)})`;
+  }
+  return props.deployment.stack;
+});
 
 watch(
   () => props.open,
@@ -38,7 +41,6 @@ watch(
     if (isOpen) {
       rawFile.value = null;
       selectedFile.value = null;
-      versionTag.value = nextVersion.value;
       note.value = '';
       errorMessage.value = '';
       progress.value = 0;
@@ -67,11 +69,6 @@ function handleSubmit() {
     errorMessage.value = 'Pilih file arsip .zip terlebih dahulu sebelum mengunggah.';
     return;
   }
-  const normalizedVersion = versionTag.value.trim();
-  if (!normalizedVersion) {
-    errorMessage.value = 'Label versi rilis wajib diisi (contoh: v1.0.0).';
-    return;
-  }
 
   errorMessage.value = '';
   progress.value = 10;
@@ -79,7 +76,6 @@ function handleSubmit() {
   emit('submit', {
     id: props.deployment.id,
     file: rawFile.value,
-    version: normalizedVersion,
     note: note.value.trim(),
     onProgress: (pct) => {
       progress.value = pct;
@@ -91,39 +87,30 @@ function handleSubmit() {
 <template>
   <UiDrawer
     :open="open && Boolean(deployment)"
-    title="Upload Versi Baru"
-    :subtitle="deployment ? `${deployment.name} · ${deployment.stack}` : ''"
+    title="Upload Ulang Arsip (.zip)"
+    :subtitle="deployment ? `${deployment.name} · ${stackBadge}` : ''"
     @close="emit('close')"
   >
     <form v-if="deployment" id="upload-version-form" class="space-y-5" @submit.prevent="handleSubmit">
-      <div class="rounded-md border border-(--border) bg-[#f7f9ef] p-3.5 flex items-center justify-between gap-3">
-        <div>
-          <p class="text-xs text-(--ink-500)">Target kenaikan versi</p>
-          <p class="mt-0.5 font-mono text-sm font-semibold text-(--ink-900) inline-flex items-center gap-2 tabular-nums">
-            <span>{{ deployment.active_version }}</span>
-            <ArrowRight class="h-3.5 w-3.5 text-(--ink-500)" aria-hidden="true" />
-            <span>{{ versionTag || nextVersion }}</span>
-          </p>
+      <div class="rounded-md border border-(--border) bg-[#f7f9ef] p-3.5 space-y-2 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-semibold text-(--ink-900) inline-flex items-center gap-1.5">
+            <Lock class="h-3.5 w-3.5 text-(--ink-700)" aria-hidden="true" />
+            <span>Stack Terkunci: {{ stackBadge }}</span>
+          </span>
+          <UiBadge variant="info" mono>
+            Timpa langsung
+          </UiBadge>
         </div>
-        <span class="font-mono text-xs text-(--ink-500)">
-          {{ deployment.stack }}
-        </span>
+        <p class="text-(--ink-700) leading-relaxed inline-flex items-start gap-1.5">
+          <RefreshCw class="h-3.5 w-3.5 shrink-0 mt-0.5 text-(--ink-700)" aria-hidden="true" />
+          <span>Arsip baru harus memakai stack yang sama dan akan langsung menimpa struktur file proyek sebelumnya (tanpa menyimpan riwayat versi lama).</span>
+        </p>
       </div>
-
-      <UiInput
-        v-model="versionTag"
-        label="Label versi rilis"
-        name="release_version"
-        mono
-        placeholder="Contoh: v1.0.0"
-        hint="Harus unik per aplikasi (misal v1.0.0, v1.1.0)."
-        :disabled="submitting"
-        required
-      />
 
       <div class="space-y-2">
         <p class="text-sm font-medium text-(--ink-900)">
-          Arsip proyek (<span class="font-mono text-xs">.zip</span>)
+          Arsip proyek terbaru (<span class="font-mono text-xs">.zip</span>)
         </p>
 
         <UiDropzone
@@ -139,10 +126,10 @@ function handleSubmit() {
 
       <UiInput
         v-model="note"
-        label="Catatan rilis (opsional)"
+        label="Catatan pembaruan (opsional)"
         name="release_note"
         placeholder="Contoh: Perbaikan halaman cetak struk harian"
-        hint="Catatan singkat ini akan tampil di riwayat versi untuk memudahkan pelacakan."
+        hint="Catatan singkat ini akan tampil pada ringkasan arsip aktif."
         :disabled="submitting"
       />
     </form>
@@ -165,7 +152,7 @@ function handleSubmit() {
         :disabled="!selectedFile"
       >
         <Upload class="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Unggah &amp; validasi {{ versionTag || nextVersion }}</span>
+        <span>Timpa &amp; validasi arsip</span>
       </UiButton>
     </template>
   </UiDrawer>

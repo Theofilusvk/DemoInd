@@ -14,7 +14,7 @@ class DeploymentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'target' => ['sometimes', 'string', 'in:vps,shared_hosting'],
+            'target' => ['sometimes', 'string', 'in:docker,vps'],
             'app_version_id' => ['sometimes', 'nullable', 'integer', 'exists:app_versions,id'],
         ];
     }

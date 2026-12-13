@@ -17,9 +17,7 @@ class DeployScriptGenerator
 
     public function scriptFilename(Application $app, ?AppVersion $version = null): string
     {
-        $verTag = $version?->version ?: ($app->currentVersion?->version ?: 'v1.0.0');
-
-        return "deploy-{$app->slug}-{$verTag}.sh";
+        return "deploy-{$app->slug}.sh";
     }
 
     public function resolveAppUrl(Application $app): string
@@ -32,22 +30,12 @@ class DeployScriptGenerator
     public function generateScript(
         Application $app,
         ?AppVersion $version = null,
-        string $target = 'vps',
+        string $target = 'docker',
         bool $maskSecrets = false,
     ): string {
         $app->loadMissing(['stack', 'currentVersion']);
         $slug = $app->stack?->slug ?: 'default';
-
-        $stubPath = resource_path("deploy-templates/{$slug}.stub");
-        if (! is_file($stubPath)) {
-            $stubPath = resource_path('deploy-templates/default.stub');
-        }
-
-        $template = file_get_contents($stubPath) ?: '';
-        $verTag = $version?->version ?: ($app->currentVersion?->version ?: 'v1.0.0');
-        $deployDir = $target === 'shared_hosting'
-            ? "~/apps/{$app->slug}"
-            : "/var/www/{$app->slug}";
+        $verTag = $version?->version ?: ($app->currentVersion?->version ?: 'latest');
 
         $envLines = $app->environmentVariables()
             ->orderBy('key')
@@ -66,10 +54,23 @@ class DeployScriptGenerator
             : "APP_NAME=\"{$app->name}\"";
 
         $hasDb = $this->hasDatabaseConfig($app);
+
+        if ($target === 'docker') {
+            return $this->generateDockerScript($app, $slug, $verTag, $envBlock, $hasDb);
+        }
+
+        $stubPath = resource_path("deploy-templates/{$slug}.stub");
+        if (! is_file($stubPath)) {
+            $stubPath = resource_path('deploy-templates/default.stub');
+        }
+
+        $template = file_get_contents($stubPath) ?: '';
+        $deployDir = "/var/www/{$app->slug}";
+
         $dbMigrateBlock = match (true) {
             ! $hasDb => "echo '==> Melewati migrasi (aplikasi tanpa database)'",
             $slug === 'nodejs' => "echo '==> Database terkonfigurasi: jalankan migrasi ORM bila ada (misal npx prisma migrate deploy)'",
-            $slug === 'php-native' => "echo '==> Database terkonfigurasi: impor file .sql ke MySQL atau phpMyAdmin jika dibutuhkan'",
+            $slug === 'php-native' => "echo '==> Database terkonfigurasi: impor file .sql ke MySQL/PostgreSQL jika dibutuhkan'",
             default => "echo '==> Menjalankan migrasi database...'\nphp artisan migrate --force",
         };
 
@@ -88,7 +89,7 @@ class DeployScriptGenerator
             '{{APP_URL}}' => $this->resolveAppUrl($app),
             '{{STACK_NAME}}' => $app->stack?->name ?: 'Custom',
             '{{VERSION}}' => $verTag,
-            '{{TARGET}}' => $target === 'shared_hosting' ? 'Shared Hosting (cPanel)' : 'VPS (Ubuntu / Nginx)',
+            '{{TARGET}}' => 'VPS Server (Docker Engine + Nginx Reverse Proxy)',
             '{{DEPLOY_DIR}}' => $deployDir,
             '{{GENERATED_AT}}' => now()->format('Y-m-d H:i:s T'),
             '{{ENV_BLOCK}}' => $envBlock,
@@ -101,25 +102,74 @@ class DeployScriptGenerator
         return str_replace(["\r\n", "\r"], "\n", $rendered);
     }
 
+    private function generateDockerScript(
+        Application $app,
+        string $slug,
+        string $verTag,
+        string $envBlock,
+        bool $hasDb,
+    ): string {
+        $containerPort = $slug === 'nodejs' ? 3000 : 80;
+        $migrateStep = match (true) {
+            ! $hasDb => "echo '==> Melewati migrasi database (mode tanpa database)'",
+            $slug === 'laravel' => "echo '==> Menjalankan migrasi Laravel di dalam container...'\ndocker exec \"{$app->slug}\" php artisan migrate --force || true",
+            $slug === 'nodejs' => "echo '==> Pastikan skema database ORM sudah dimigrasi bila diperlukan'",
+            default => "echo '==> Database terkonfigurasi lewat .env container'",
+        };
+
+        $generatedAt = now()->format('Y-m-d H:i:s T');
+        $stackName = $app->stack?->name ?: 'Custom';
+
+        $lines = [
+            '#!/usr/bin/env bash',
+            'set -euo pipefail',
+            '',
+            "# DemoInd Auto-Generated Docker Deploy Script ({$stackName})",
+            "# Aplikasi : {$app->name} ({$app->slug})",
+            "# Arsip    : {$verTag}",
+            '# Target   : Docker Engine (Lokal)',
+            "# Dibuat   : {$generatedAt}",
+            '',
+            'echo "==> [1/4] Menulis file .env container..."',
+            "cat <<'DEMOIN_ENV' > .env",
+            $envBlock,
+            'DEMOIN_ENV',
+            '',
+            'echo "==> [2/4] Membangun image Docker dari Dockerfile..."',
+            "docker build -t \"{$app->slug}:latest\" .",
+            '',
+            'echo "==> [3/4] Menjalankan container dengan isolasi resource (0.5 CPU / 512 MB RAM)..."',
+            "docker rm -f \"{$app->slug}\" >/dev/null 2>&1 || true",
+            "docker run -d --name \"{$app->slug}\" --restart unless-stopped --cpus=0.5 --memory=512m --add-host=host.docker.internal:host-gateway -p 8080:{$containerPort} --env-file .env \"{$app->slug}:latest\"",
+            '',
+            'echo "==> [4/4] Langkah pasca-rilis..."',
+            $migrateStep,
+            '',
+            "echo \"==> Selesai! Container {$app->slug} aktif di http://localhost:8080\"",
+        ];
+
+        return implode("\n", $lines) . "\n";
+    }
+
     public function generateGuide(
         Application $app,
         ?AppVersion $version = null,
-        string $target = 'vps',
+        string $target = 'docker',
     ): array {
         $app->loadMissing(['stack', 'currentVersion']);
         $slug = $app->stack?->slug ?: 'default';
         $hasDb = $this->hasDatabaseConfig($app);
-        $verTag = $version?->version ?: ($app->currentVersion?->version ?: 'v1.0.0');
+        $verTag = $version?->version ?: ($app->currentVersion?->version ?: 'latest');
         $scriptName = $this->scriptFilename($app, $version);
         $appUrl = $this->resolveAppUrl($app);
 
-        $vps = $this->buildVpsGuide($app, $slug, $hasDb, $verTag, $scriptName, $appUrl);
-        $shared = $this->buildSharedHostingGuide($app, $slug, $hasDb, $verTag, $scriptName, $appUrl);
-        $activeGuide = $target === 'shared_hosting' ? $shared : $vps;
+        $docker = $this->buildDockerGuide($app, $slug, $hasDb, $scriptName);
+        $vps = $this->buildVpsGuide($app, $slug, $hasDb, $scriptName, $appUrl);
+        $activeGuide = $target === 'vps' ? $vps : $docker;
 
         return [
+            'docker' => $docker,
             'vps' => $vps,
-            'shared_hosting' => $shared,
             'markdown' => $this->formatMarkdown($app, $verTag, $target, $activeGuide),
         ];
     }
@@ -128,13 +178,14 @@ class DeployScriptGenerator
     {
         $app->loadMissing(['stack', 'currentVersion']);
         $slug = $app->stack?->slug ?: 'default';
-        $verTag = $version?->version ?: ($app->currentVersion?->version ?: 'v1.0.0');
+        $verTag = $version?->version ?: ($app->currentVersion?->version ?: 'latest');
+        $containerPort = $slug === 'nodejs' ? 3000 : 80;
 
         $header = implode("\n", [
-            "# syntax=docker/dockerfile:1",
+            '# syntax=docker/dockerfile:1',
             "# DemoInd Auto-Generated Dockerfile ({$app->name} / {$verTag})",
-            "# Jalankan container dengan batas sumber daya aman:",
-            "# docker run -d --name {$app->slug} --cpus=0.5 --memory=512m -p 8080:80 --env-file .env {$app->slug}:{$verTag}",
+            '# Jalankan container dengan batas sumber daya aman:',
+            "# docker run -d --name {$app->slug} --cpus=0.5 --memory=512m -p 8080:{$containerPort} --env-file .env {$app->slug}:latest",
             '',
         ]);
 
@@ -200,19 +251,6 @@ USER node
 EXPOSE 3000
 CMD ["npm", "start"]
 DOCKER,
-            in_array($slug, ['vue', 'react'], true) => <<<'DOCKER'
-FROM node:20-alpine AS build
-WORKDIR /app
-COPY package*.json ./
-RUN --mount=type=cache,target=/root/.npm \
-    if [ -f package-lock.json ]; then npm ci; else npm install; fi
-COPY . .
-RUN npm run build
-
-FROM nginx:1.27-alpine
-COPY --from=build /app/dist /usr/share/nginx/html
-EXPOSE 80
-DOCKER,
             default => <<<'DOCKER'
 FROM nginx:1.27-alpine
 COPY . /usr/share/nginx/html
@@ -223,186 +261,107 @@ DOCKER,
         return str_replace(["\r\n", "\r"], "\n", $header . $body . "\n");
     }
 
+    private function buildDockerGuide(
+        Application $app,
+        string $slug,
+        bool $hasDb,
+        string $scriptName,
+    ): array {
+        $containerPort = $slug === 'nodejs' ? 3000 : 80;
+        $usesJsFrontend = $slug === 'laravel' && $app->usesJsFrontend();
+
+        $prerequisites = [
+            'Docker Engine / Docker Desktop aktif di mesin lokal',
+            'Dockerfile otomatis dari DemoInd (dibuat sesuai stack & pilihan view Anda)',
+            $usesJsFrontend
+                ? 'Multi-stage Docker otomatis (Node 20 build Vite + PHP 8.3 FPM)'
+                : ($slug === 'nodejs' ? 'Base image Node 20 Alpine (port internal 3000)' : 'Base image runtime terisolasi sesuai stack'),
+            $hasDb
+                ? 'Database MySQL / PostgreSQL terisolasi aktif (gunakan host.docker.internal dari dalam container jika DB berjalan di host)'
+                : 'Tanpa database (mode non-DB aktif)',
+        ];
+
+        $steps = [
+            [
+                'title' => 'Simpan Dockerfile & skrip deploy di root proyek',
+                'command' => "chmod +x {$scriptName}",
+                'note' => "Unduh Dockerfile dan {$scriptName} dari panel di atas, lalu letakkan di folder proyek hasil ekstrak.",
+            ],
+            [
+                'title' => 'Build image Docker aplikasi',
+                'command' => "docker build -t {$app->slug}:latest .",
+                'note' => 'Docker otomatis memasang dependensi sesuai Dockerfile stack Anda (Composer / npm / aset statis).',
+            ],
+            [
+                'title' => 'Jalankan container dengan batas resource aman',
+                'command' => "docker run -d --name {$app->slug} --restart unless-stopped --cpus=0.5 --memory=512m --add-host=host.docker.internal:host-gateway -p 8080:{$containerPort} --env-file .env {$app->slug}:latest",
+                'note' => "Atau cukup jalankan ./{$scriptName} untuk menulis .env, membangun image, dan menyalakan container otomatis.",
+            ],
+            [
+                'title' => 'Pantau status & log container',
+                'command' => "docker ps --filter name={$app->slug} && docker logs --tail 50 {$app->slug}",
+                'note' => 'Pastikan container berstatus Up dan aplikasi merespons pada http://localhost:8080.',
+            ],
+        ];
+
+        return [
+            'title' => 'Panduan Deploy Docker Engine (Lokal)',
+            'prerequisites' => $prerequisites,
+            'steps' => $steps,
+        ];
+    }
+
     private function buildVpsGuide(
         Application $app,
         string $slug,
         bool $hasDb,
-        string $verTag,
         string $scriptName,
         string $appUrl,
     ): array {
-        $isStatic = in_array($slug, ['react', 'vue', 'static-html', 'static-vite'], true);
+        $isStatic = $slug === 'static-html';
         $isNode = $slug === 'nodejs';
-        $isPhpNative = $slug === 'php-native';
         $usesJsFrontend = $slug === 'laravel' && $app->usesJsFrontend();
 
-        if ($isNode) {
-            $prerequisites = [
-                'Ubuntu 22.04+ VPS dengan akses sudo',
-                'Node.js 20 LTS, npm, dan PM2 terpasang (npm i -g pm2)',
-                'Nginx reverse proxy menuju port Node.js (default 3000)',
-                $hasDb ? 'MySQL / PostgreSQL server berjalan & database sudah dibuat' : 'Tanpa database (mode non-DB aktif)',
-            ];
-        } elseif ($isStatic) {
-            $prerequisites = [
-                'Ubuntu 22.04+ / Debian VPS dengan akses sudo',
-                'Nginx web server terpasang',
-                $slug === 'static-html' ? 'Tanpa build step (HTML/CSS/JS murni)' : 'Node.js 20+ untuk menjalankan npm run build',
-            ];
-        } elseif ($isPhpNative) {
-            $prerequisites = [
-                'Ubuntu 22.04+ VPS dengan akses sudo',
-                'Nginx + PHP 8.3 FPM terpasang (Composer opsional)',
-                $hasDb ? 'MySQL / PostgreSQL server berjalan & database sudah dibuat' : 'Tanpa database (mode non-DB aktif)',
-            ];
-        } else {
-            $prerequisites = [
-                'Ubuntu 22.04+ VPS dengan akses sudo',
-                $usesJsFrontend ? 'Nginx + PHP 8.3 FPM + Composer 2 + Node.js 20 LTS (Vite build)' : 'Nginx + PHP 8.3 FPM + Composer 2',
-                $hasDb ? 'MySQL / PostgreSQL server berjalan & database sudah dibuat' : 'Tanpa database (mode non-DB aktif)',
-            ];
-        }
+        $prerequisites = [
+            'Ubuntu 22.04+ VPS dengan akses sudo',
+            'Docker Engine & Docker Compose terpasang di server',
+            'Nginx sebagai reverse proxy + Certbot SSL untuk domain publik',
+            $usesJsFrontend
+                ? 'Dockerfile multi-stage (Node 20 Vite build + PHP 8.3 FPM) siap jalan di server'
+                : ($isNode ? 'Container Node.js 20 Alpine (port internal 3000)' : ($isStatic ? 'Container Nginx 1.27 Alpine (port 80)' : 'Container PHP 8.3 FPM + Nginx')),
+            $hasDb ? 'MySQL / PostgreSQL server aktif & kredensial terisolasi siap di .env' : 'Tanpa database (mode non-DB aktif)',
+        ];
+
+        $domain = parse_url($appUrl, PHP_URL_HOST) ?: "{$app->slug}.domain.com";
 
         $steps = [
             [
-                'title' => 'Siapkan folder rilis di server',
+                'title' => 'Siapkan folder rilis di VPS',
                 'command' => "sudo mkdir -p /var/www/{$app->slug} && sudo chown -R \$USER:\$USER /var/www/{$app->slug}",
                 'note' => 'Memastikan user SSH Anda memiliki hak tulis ke direktori aplikasi.',
             ],
             [
-                'title' => "Unggah arsip ZIP ({$verTag}) & skrip {$scriptName}",
-                'command' => "scp {$app->slug}.zip {$scriptName} user@SERVER_IP:/var/www/{$app->slug}/",
+                'title' => "Unggah arsip ZIP, Dockerfile, & skrip {$scriptName}",
+                'command' => "scp {$app->slug}.zip Dockerfile {$scriptName} user@SERVER_IP:/var/www/{$app->slug}/",
                 'note' => 'Ekstrak arsip ZIP di server dengan perintah unzip lalu masuk ke direktori hasil ekstrak.',
             ],
-        ];
-
-        if ($hasDb && ! $isStatic) {
-            $steps[] = [
-                'title' => 'Pastikan skema database tersedia',
-                'command' => 'mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS ' . $this->dbName($app) . ';"',
-                'note' => 'Lewati jika database sudah dibuat di server.',
-            ];
-        }
-
-        $steps[] = [
-            'title' => 'Jalankan skrip deploy otomatis',
-            'command' => "cd /var/www/{$app->slug} && chmod +x {$scriptName} && ./{$scriptName}",
-            'note' => $isNode
-                ? 'Skrip menulis file .env, memasang paket npm production, dan menjalankan proses Node via PM2.'
-                : 'Skrip menyiapkan file .env / build dan mengoptimalkan aplikasi siap saji.',
-        ];
-
-        $domain = parse_url($appUrl, PHP_URL_HOST) ?: "{$app->slug}.domain.com";
-        if ($isNode) {
-            $steps[] = [
-                'title' => 'Konfigurasi Nginx reverse proxy & HTTPS',
-                'command' => "sudo certbot --nginx -d {$domain} # proxy_pass http://127.0.0.1:3000;",
-                'note' => 'Arahkan location / pada VirtualHost Nginx ke http://127.0.0.1:3000 (atau sesuai nilai PORT di .env).',
-            ];
-        } else {
-            $webRoot = $slug === 'laravel' ? "/var/www/{$app->slug}/public" : "/var/www/{$app->slug}";
-            $steps[] = [
-                'title' => 'Arahkan Nginx & aktifkan HTTPS',
-                'command' => "sudo certbot --nginx -d {$domain} # root nginx: {$webRoot}",
-                'note' => "Pastikan root VirtualHost Nginx mengarah ke {$webRoot}.",
-            ];
-        }
-
-        return [
-            'title' => 'Panduan Deploy VPS (Ubuntu + Nginx)',
-            'prerequisites' => $prerequisites,
-            'steps' => $steps,
-        ];
-    }
-
-    private function buildSharedHostingGuide(
-        Application $app,
-        string $slug,
-        bool $hasDb,
-        string $verTag,
-        string $scriptName,
-        string $appUrl,
-    ): array {
-        $isStatic = in_array($slug, ['react', 'vue', 'static-html', 'static-vite'], true);
-        $isNode = $slug === 'nodejs';
-        $isPhpNative = $slug === 'php-native';
-        $usesJsFrontend = $slug === 'laravel' && $app->usesJsFrontend();
-
-        $prerequisites = [
-            'Akun cPanel / DirectAdmin dengan akses File Manager',
-            $isNode
-                ? 'Fitur Setup Node.js App aktif pada cPanel'
-                : ($isStatic
-                    ? 'Aset statis siap saji di root domain'
-                    : ($usesJsFrontend
-                        ? 'PHP 8.2/8.3 aktif + jalankan npm run build di lokal bila cPanel tidak menyediakan Node.js'
-                        : 'PHP 8.2/8.3 aktif di Select PHP Version cPanel')),
-        ];
-        if ($hasDb) {
-            $prerequisites[] = 'Database MySQL & user dibuat lewat menu MySQL Database Wizard';
-        }
-
-        $steps = [
             [
-                'title' => "Upload & ekstrak arsip ({$verTag}) di File Manager",
-                'command' => ($isStatic || $isPhpNative) ? 'public_html/' : "apps/{$app->slug}/",
-                'note' => 'Buka File Manager cPanel, upload file .zip, lalu klik Extract.',
+                'title' => 'Jalankan container Docker di VPS',
+                'command' => "cd /var/www/{$app->slug} && chmod +x {$scriptName} && ./{$scriptName}",
+                'note' => 'Skrip menulis file .env, membangun Docker image dari Dockerfile, dan menyalakan container di port 8080.',
+            ],
+            [
+                'title' => 'Konfigurasi Nginx Reverse Proxy & HTTPS',
+                'command' => "sudo certbot --nginx -d {$domain} # proxy_pass http://127.0.0.1:8080;",
+                'note' => "Arahkan server block Nginx untuk {$domain} ke http://127.0.0.1:8080 agar trafik publik diteruskan ke container Docker.",
             ],
         ];
 
-        if ($isNode) {
-            $steps[] = [
-                'title' => 'Buat aplikasi di menu Setup Node.js App',
-                'command' => "Application root: apps/{$app->slug} · Startup file: src/index.js",
-                'note' => 'Pilih Node.js 20, isi environment variables dari .env, lalu klik Run NPM Install & Start App.',
-            ];
-        } elseif ($isPhpNative) {
-            $steps[] = [
-                'title' => 'Sesuaikan file .env / koneksi database PHP',
-                'command' => "Document Root -> /home/USER/public_html ({$appUrl})",
-                'note' => 'Pastikan file PHP utama Anda dapat mengakses kredensial DB dari .env atau file config/koneksi.php.',
-            ];
-        } elseif (! $isStatic) {
-            $steps[] = [
-                'title' => 'Jalankan composer install / skrip deploy',
-                'command' => "chmod +x {$scriptName} && ./{$scriptName}",
-                'note' => "Jika cPanel memiliki menu Terminal, jalankan {$scriptName} (atau jalankan composer install --no-dev di lokal sebelum zip bila shared hosting tidak mendukung composer).",
-            ];
-            $steps[] = [
-                'title' => 'Salin isi public/ atau atur Document Root',
-                'command' => "Document Root -> /home/USER/apps/{$app->slug}/public",
-                'note' => 'Arahkan subdomain di menu Domains / Subdomains ke folder public/.',
-            ];
-        } else {
-            $steps[] = [
-                'title' => 'Pastikan index.html berada di root domain',
-                'command' => "Document Root -> /home/USER/public_html ({$appUrl})",
-                'note' => 'Untuk SPA (React/Vue), upload isi folder dist/ setelah npm run build dan tambahkan fallback rewrite ke index.html di .htaccess.',
-            ];
-        }
-
-        if ($hasDb && ! $isStatic) {
-            $steps[] = [
-                'title' => 'Sinkronkan kredensial database',
-                'command' => $isNode
-                    ? 'Sesuaikan DB_* di Setup Node.js App'
-                    : ($isPhpNative ? 'Impor berkas .sql melalui phpMyAdmin' : 'php artisan migrate --force'),
-                'note' => 'Cocokkan nilai DB_DATABASE, DB_USERNAME, DB_PASSWORD dengan user dari MySQL Database Wizard.',
-            ];
-        }
-
         return [
-            'title' => 'Panduan Deploy Shared Hosting (cPanel / DirectAdmin)',
+            'title' => 'Panduan Deploy VPS (Docker Engine + Nginx Reverse Proxy)',
             'prerequisites' => $prerequisites,
             'steps' => $steps,
         ];
-    }
-
-    private function dbName(Application $app): string
-    {
-        $dbVar = $app->environmentVariables()->where('key', 'DB_DATABASE')->first();
-
-        return trim((string) ($dbVar?->value ?: $app->slug));
     }
 
     private function formatMarkdown(Application $app, string $verTag, string $target, array $guide): string
@@ -410,8 +369,8 @@ DOCKER,
         $lines = [
             "# {$guide['title']} — {$app->name} ({$verTag})",
             '',
-            "- **Stack:** " . ($app->stack?->name ?: '-'),
-            "- **Target:** " . ($target === 'shared_hosting' ? 'Shared Hosting' : 'VPS'),
+            '- **Stack:** ' . ($app->stack?->name ?: '-'),
+            '- **Target:** ' . ($target === 'vps' ? 'VPS (Docker Engine + Nginx)' : 'Docker Engine (Lokal)'),
             '- **URL Target:** ' . $this->resolveAppUrl($app),
             '- **Mode Database:** ' . ($this->hasDatabaseConfig($app) ? 'Pakai database' : 'Tanpa database'),
             '',

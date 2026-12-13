@@ -64,6 +64,13 @@ export const applicationApi = {
     return (data.data ?? []).map(mapApplication);
   },
 
+  async checkAvailability(name, ignoreId = null) {
+    const params = { name: String(name ?? '') };
+    if (ignoreId) params.ignore_id = ignoreId;
+    const { data } = await http.get('/applications/check-availability', { params });
+    return data.data;
+  },
+
   async get(id) {
     const { data } = await http.get(`/applications/${id}`);
     return mapApplication(data.data);
@@ -107,10 +114,12 @@ export const applicationApi = {
     return data.data ?? [];
   },
 
-  async uploadVersion(appId, { file, version, notes }, onUploadProgress) {
+  async uploadVersion(appId, { file, version = 'latest', notes }, onUploadProgress) {
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('version', version);
+    if (version) {
+      formData.append('version', version);
+    }
     if (notes && String(notes).trim()) {
       formData.append('notes', String(notes).trim());
     }
@@ -137,14 +146,14 @@ export const applicationApi = {
     return data.data;
   },
 
-  async getDeployGuide(appId, { target = 'vps', versionId = null } = {}) {
+  async getDeployGuide(appId, { target = 'docker', versionId = null } = {}) {
     const params = { target };
     if (versionId) params.version_id = versionId;
     const { data } = await http.get(`/applications/${appId}/deploy-guide`, { params });
     return data.data;
   },
 
-  async downloadDeployScript(appId, { target = 'vps', versionId = null } = {}) {
+  async downloadDeployScript(appId, { target = 'docker', versionId = null } = {}) {
     const params = { target };
     if (versionId) params.version_id = versionId;
     const response = await http.get(`/applications/${appId}/deploy-script/download`, {
@@ -160,7 +169,7 @@ export const applicationApi = {
     };
   },
 
-  async downloadDeployGuide(appId, { target = 'vps', versionId = null } = {}) {
+  async downloadDeployGuide(appId, { target = 'docker', versionId = null } = {}) {
     const params = { target };
     if (versionId) params.version_id = versionId;
     const response = await http.get(`/applications/${appId}/deploy-guide/download`, {
@@ -197,12 +206,8 @@ export const applicationApi = {
     return data.data;
   },
 
-  async provisionDatabase(appId, engine = 'mysql', databaseName = '') {
-    const payload = { engine };
-    if (databaseName && String(databaseName).trim()) {
-      payload.database_name = String(databaseName).trim();
-    }
-    const { data } = await http.post(`/applications/${appId}/provision-database`, payload);
+  async provisionDatabase(appId, engine = 'mysql') {
+    const { data } = await http.post(`/applications/${appId}/provision-database`, { engine });
     return data.data;
   },
 
@@ -218,13 +223,6 @@ export const applicationApi = {
 
   async stopDeployment(appId) {
     const { data } = await http.post(`/applications/${appId}/deployments/stop`);
-    return data.data;
-  },
-
-  async rollbackDeployment(appId, appVersionId) {
-    const { data } = await http.post(`/applications/${appId}/deployments/rollback`, {
-      app_version_id: appVersionId,
-    });
     return data.data;
   },
 };

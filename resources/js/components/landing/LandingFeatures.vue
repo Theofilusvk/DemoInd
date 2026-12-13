@@ -84,25 +84,25 @@ DB_USERNAME=u12_nama_user
 DB_DATABASE=u12_kasir_warung</pre>
           </article>
 
-          <!-- Fitur 4: Skrip & Dockerfile -->
+          <!-- Fitur 4: Auto-Dockerfile & Update Cepat -->
           <article class="rounded-xl border border-(--border) bg-(--bg)/55 p-6 flex flex-col justify-between gap-5">
             <div class="space-y-2">
-              <p class="font-mono text-xs text-(--ink-500)">04 · Portabilitas</p>
+              <p class="font-mono text-xs text-(--ink-500)">04 · Portabilitas Docker</p>
               <h3 class="text-base font-semibold text-(--ink-900)">
-                Skrip deploy, Dockerfile, &amp; rollback
+                Auto-Dockerfile, skrip deploy, &amp; update cepat
               </h3>
               <p class="text-sm text-(--ink-700) leading-relaxed">
-                Unduh skrip <code class="font-mono text-xs">.sh</code>, panduan <code class="font-mono text-xs">.md</code>, dan <code class="font-mono text-xs">Dockerfile</code> sesuai stack atau kembalikan ke versi stabil sebelumnya kapan saja.
+                DemoInd otomatis menghasilkan <code class="font-mono text-xs">Dockerfile</code> siap pakai, skrip <code class="font-mono text-xs">.sh</code>, serta mendukung timpa ulang arsip <code class="font-mono text-xs">.zip</code> kapan saja.
               </p>
             </div>
             <div class="rounded-lg border border-(--border) bg-(--card) divide-y divide-(--border) text-xs font-mono">
               <div class="px-3.5 py-2 flex items-center justify-between gap-2">
-                <span class="text-(--ink-900) font-medium">v1.4.0</span>
-                <span class="text-(--status-success-text)">versi aktif</span>
+                <span class="text-(--ink-900) font-medium">Dockerfile + .env</span>
+                <span class="text-(--status-success-text)">otomatis</span>
               </div>
               <div class="px-3.5 py-2 flex items-center justify-between gap-2">
-                <span class="text-(--ink-700)">v1.3.2</span>
-                <span class="text-(--ink-500)">siap rollback</span>
+                <span class="text-(--ink-700)">docker run --cpus=0.5</span>
+                <span class="text-(--ink-500)">siap lokal / VPS</span>
               </div>
             </div>
           </article>

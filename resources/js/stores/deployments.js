@@ -160,46 +160,7 @@ export const useDeploymentsStore = defineStore('deployments', () => {
     }
   }
 
-  async function rollbackDeployment(appId, targetVersionOrId) {
-    let versionId = null;
-    if (typeof targetVersionOrId === 'number') {
-      versionId = targetVersionOrId;
-    } else if (targetVersionOrId && typeof targetVersionOrId === 'object') {
-      versionId = targetVersionOrId.id ?? null;
-    } else if (typeof targetVersionOrId === 'string') {
-      const app = items.value.find((item) => item.id === appId);
-      const found = app?.versions?.find((v) => v.version === targetVersionOrId);
-      versionId = found?.id ?? null;
-    }
-
-    if (!versionId) {
-      return {
-        ok: false,
-        message: 'Versi target rollback tidak ditemukan.',
-      };
-    }
-
-    actionLoadingId.value = appId;
-    try {
-      const res = await applicationApi.rollbackDeployment(appId, versionId);
-      const updatedApp = await applicationApi.get(appId);
-      replaceItem(updatedApp);
-      return {
-        ok: true,
-        deployment: updatedApp,
-        logs: res.logs ?? [],
-      };
-    } catch (err) {
-      return {
-        ok: false,
-        message: extractApiError(err, 'Gagal melakukan rollback versi.'),
-      };
-    } finally {
-      actionLoadingId.value = null;
-    }
-  }
-
-  async function uploadNewVersion(appId, { file, version, notes }, onUploadProgress) {
+  async function uploadNewVersion(appId, { file, version = 'latest', notes }, onUploadProgress) {
     actionLoadingId.value = appId;
     try {
       const createdVersion = await applicationApi.uploadVersion(
@@ -255,7 +216,6 @@ export const useDeploymentsStore = defineStore('deployments', () => {
     deleteApplication,
     deployApplication,
     stopDeployment,
-    rollbackDeployment,
     uploadNewVersion,
     resetFilters,
     resetState,

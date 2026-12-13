@@ -56,26 +56,23 @@ class DatabaseProvisionerService
 
     public function buildDatabaseName(User $user, Application $app, ?string $requestedName = null): string
     {
-        $source = trim((string) $requestedName);
-        if ($source === '') {
-            $source = (string) ($app->slug ?: 'app');
-        }
+        $source = (string) ($app->slug ?: ($app->name ?: 'app'));
 
         $sanitized = preg_replace('/[^a-z0-9]+/', '_', strtolower($source)) ?? 'app';
         $sanitized = trim($sanitized, '_');
 
-        $prefix = "u{$user->id}_";
-        if (str_starts_with($sanitized, $prefix)) {
-            $sanitized = substr($sanitized, strlen($prefix));
+        $prefix = "u{$user->id}_a{$app->id}_";
+        if (str_starts_with($sanitized, "u{$user->id}_")) {
+            $sanitized = substr($sanitized, strlen("u{$user->id}_"));
             $sanitized = trim((string) $sanitized, '_');
         }
 
         if ($sanitized === '') {
-            $sanitized = 'app_' . $app->id;
+            $sanitized = 'app';
         }
 
         $maxSuffixLen = 58 - strlen($prefix);
-        $suffix = trim(substr($sanitized, 0, max(8, $maxSuffixLen)), '_') ?: "app_{$app->id}";
+        $suffix = trim(substr($sanitized, 0, max(8, $maxSuffixLen)), '_') ?: 'app';
         $dbName = "{$prefix}{$suffix}";
 
         if (! preg_match('/^[a-z0-9_]+$/', $dbName)) {

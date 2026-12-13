@@ -88,6 +88,10 @@ function isFailedItem(status) {
   return status === 'failed' || status === 'error';
 }
 
+function isNumericLimitRule(item) {
+  return item?.rule_type === 'max_image_size_kb' || item?.rule_type === 'max_size_mb';
+}
+
 function handleFileSelect(file) {
   localError.value = '';
   emit('upload-file', file);
@@ -187,12 +191,20 @@ function handleReupload() {
               />
 
               <div class="min-w-0 space-y-0.5">
-                <p class="font-mono text-xs font-semibold text-(--ink-900) wrap-break-word">
-                  {{ item.target }}
-                </p>
-                <p class="text-sm text-(--ink-700) leading-relaxed">
+                <p
+                  v-if="isNumericLimitRule(item)"
+                  class="text-sm font-medium text-(--ink-900) leading-relaxed"
+                >
                   {{ item.message }}
                 </p>
+                <template v-else>
+                  <p class="font-mono text-xs font-semibold text-(--ink-900) wrap-break-word">
+                    {{ item.target }}
+                  </p>
+                  <p class="text-sm text-(--ink-700) leading-relaxed">
+                    {{ item.message }}
+                  </p>
+                </template>
               </div>
             </div>
 

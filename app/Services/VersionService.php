@@ -22,18 +22,32 @@ class VersionService
         return $app->versions()->get();
     }
 
-    public function upload(Application $app, UploadedFile $file, array $data): AppVersion
+    public function upload(Application $app, UploadedFile $file, array $data = []): AppVersion
     {
-        // Tambah 4 karakter acak di belakang timestamp biar 2 upload di detik yg sama gak nabrak folder
+        // Simpan & ekstrak arsip baru ke folder baru terlebih dahulu agar arsip lama aman jika ZIP rusak/ditolak.
         $timestamp = now()->format('Ymd_His') . '_' . Str::lower(Str::random(4));
         $storedPath = $this->archive->store($file, $app, $timestamp);
         $extractedPath = $this->archive->extract($storedPath);
+        $newParentDir = dirname($storedPath);
 
         $resolvedRoot = $this->validator->resolveRoot(Storage::disk('local')->path($extractedPath));
         $this->imageOptimizer->optimize($resolvedRoot);
 
-        $version = $app->versions()->create([
-            'version' => $data['version'],
+        $existingVersions = $app->versions()->orderBy('id')->get();
+        $primary = $existingVersions->first();
+
+        $oldDirs = [];
+        foreach ($existingVersions as $old) {
+            if ($old->stored_path) {
+                $oldDirs[dirname($old->stored_path)] = true;
+            }
+            if ($old->extracted_path) {
+                $oldDirs[dirname($old->extracted_path)] = true;
+            }
+        }
+
+        $payload = [
+            'version' => 'latest',
             'notes' => $data['notes'] ?? null,
             'original_name' => $file->getClientOriginalName(),
             'stored_path' => $storedPath,
@@ -41,9 +55,27 @@ class VersionService
             'size_kb' => (int) ceil($file->getSize() / 1024),
             'status' => 'uploaded',
             'is_current' => false,
-        ]);
+        ];
 
-        // Jalanin validator otomatis abis ekstrak ZIP; cuma set jadi versi aktif klo lolos (validated)
+        if ($primary) {
+            $primary->update($payload);
+            $version = $primary->refresh();
+
+            $extraIds = $existingVersions->slice(1)->pluck('id')->all();
+            if ($extraIds !== []) {
+                $app->versions()->whereIn('id', $extraIds)->delete();
+            }
+        } else {
+            $version = $app->versions()->create($payload);
+        }
+
+        foreach (array_keys($oldDirs) as $oldDir) {
+            if ($oldDir !== '' && $oldDir !== '.' && $oldDir !== $newParentDir) {
+                Storage::disk('local')->deleteDirectory($oldDir);
+            }
+        }
+
+        // Validasi struktur menggunakan stack & view Laravel yang sudah terkunci pada aplikasi.
         $this->validator->validate($version);
 
         if ($version->refresh()->status === 'validated') {
@@ -55,7 +87,7 @@ class VersionService
 
     public function setCurrent(AppVersion $version): void
     {
-        $version->application->versions()->update(['is_current' => false]);
+        $version->application->versions()->where('id', '!=', $version->id)->update(['is_current' => false]);
         $version->update(['is_current' => true]);
     }
 }

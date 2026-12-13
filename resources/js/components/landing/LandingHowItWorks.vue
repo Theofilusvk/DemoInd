@@ -23,10 +23,10 @@ const steps = [
   },
   {
     number: '04',
-    title: 'DB terisolasi & skrip deploy',
+    title: 'DB terisolasi & Docker siap jalan',
     description:
-      'Buat user & database MySQL/PostgreSQL terisolasi per akun, lalu unduh skrip .sh, panduan .md, atau Dockerfile.',
-    detail: 'Siap Workbench, VPS, atau Docker',
+      'Buat user & database MySQL/PostgreSQL terisolasi per akun, lalu jalankan via Docker Engine lokal atau VPS dengan Dockerfile otomatis.',
+    detail: 'Siap Workbench, Docker Engine, & VPS',
   },
 ];
 </script>
