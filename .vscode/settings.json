@@ -1,8 +1,0 @@
-{
-  "css.lint.unknownAtRules": "ignore",
-  "tailwindCSS.lint.suggestCanonicalClasses": "ignore",
-  "tailwindCSS.experimental.configFile": {
-    "resources/js/styles/app.css": "resources/js/**",
-    "resources/css/app.css": "resources/views/**"
-  }
-}
