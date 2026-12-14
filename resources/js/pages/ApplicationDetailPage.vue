@@ -43,7 +43,9 @@ const appId = computed(() => Number(route.params.id));
 
 const application = ref(null);
 const versions = ref([]);
+const deploymentHistory = ref([]);
 const latestLogs = ref([]);
+const selectedLogDate = ref('all');
 const loading = ref(true);
 const loadError = ref('');
 const refreshKey = ref(0);
@@ -100,6 +102,7 @@ async function fetchAll() {
     ]);
     application.value = appData;
     versions.value = versionList;
+    deploymentHistory.value = deployHistory.items ?? [];
     latestLogs.value = deployHistory.latest_logs ?? [];
   } catch (err) {
     loadError.value = extractApiError(err, 'Gagal memuat halaman detail aplikasi.');
@@ -121,21 +124,23 @@ function handleContinueDraft() {
   router.push({ path: '/app', query: { tab: 'submission' } });
 }
 
-async function handleDeploy({ target }) {
+async function handleDeploy() {
   if (!application.value) return;
-  const res = await deploymentsStore.deployApplication(application.value.id, { target });
+  const res = await deploymentsStore.deployApplication(application.value.id, { target: 'docker' });
   if (res.ok) {
     await fetchAll();
     refreshKey.value += 1;
     toastStore.push({
-      title: `${application.value.name} berhasil di-deploy`,
-      description: `Skrip ${target === 'vps' ? 'VPS (Docker + Nginx)' : 'Docker Engine Lokal'}, Dockerfile, dan log rilis tersimpan.`,
+      title: `${application.value.name} aktif di Docker Server`,
+      description: 'Container Docker berhasil dibangun & dijalankan di server DemoInd.',
       variant: 'success',
     });
   } else {
+    await fetchAll();
+    refreshKey.value += 1;
     toastStore.push({
-      title: 'Gagal menjalankan deployment',
-      description: res.message || 'Pastikan aplikasi memiliki arsip ZIP tervalidasi.',
+      title: 'Gagal menjalankan deployment Docker',
+      description: res.message || 'Pastikan Docker Engine server aktif dan arsip ZIP valid.',
       variant: 'error',
     });
   }
@@ -286,18 +291,97 @@ function isNumericLimitRule(item) {
   return item?.rule_type === 'max_image_size_kb' || item?.rule_type === 'max_size_mb';
 }
 
+function formatLogDateLabel(isoDate) {
+  if (!isoDate) return 'Tanpa tanggal';
+  const [y, m, d] = String(isoDate).split('-').map(Number);
+  if (!y || !m || !d) return isoDate;
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(y, m - 1, d));
+}
+
+function formatRunTime(raw) {
+  if (!raw) return '—';
+  const dt = new Date(raw);
+  if (Number.isNaN(dt.getTime())) return '—';
+  return `${new Intl.DateTimeFormat('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Jakarta',
+  }).format(dt)} WIB`;
+}
+
+const availableLogDates = computed(() => {
+  const seen = [];
+  for (const item of deploymentHistory.value) {
+    const d = item.date || (item.started_at || item.created_at || '').slice(0, 10);
+    if (d && !seen.includes(d)) seen.push(d);
+  }
+  return seen;
+});
+
+const groupedDeployLogs = computed(() => {
+  const groups = new Map();
+  for (const item of deploymentHistory.value) {
+    const date = item.date || (item.started_at || item.created_at || '').slice(0, 10) || 'lainnya';
+    if (selectedLogDate.value !== 'all' && date !== selectedLogDate.value) continue;
+
+    const logs = Array.isArray(item.logs) ? item.logs : [];
+    if (!groups.has(date)) {
+      groups.set(date, {
+        date,
+        label: formatLogDateLabel(date),
+        runs: [],
+      });
+    }
+    groups.get(date).runs.push({
+      id: item.id,
+      timeLabel: formatRunTime(item.started_at || item.created_at),
+      status: item.status,
+      logs,
+    });
+  }
+  return Array.from(groups.values());
+});
+
+const totalVisibleLogLines = computed(() => {
+  if (groupedDeployLogs.value.length > 0) {
+    return groupedDeployLogs.value.reduce(
+      (sum, g) => sum + g.runs.reduce((rs, r) => rs + r.logs.length, 0),
+      0,
+    );
+  }
+  return latestLogs.value.length;
+});
+
 function lineClass(line) {
   const text = String(line ?? '');
   if (text.includes('ERROR:') || text.includes('Gagal')) return 'text-[#ffb4ab]';
-  if (text.includes('Saran:') || text.includes('Catatan:') || text.includes('dihentikan')) return 'text-(--yellow-300)';
-  if (text.includes('200 OK') || text.includes('selesai dan aktif') || text.includes('Mengaktifkan')) return 'text-(--green-300)';
+  if (text.includes('Peringatan:') || text.includes('Catatan:') || text.includes('dihentikan')) return 'text-(--yellow-300)';
+  if (text.includes('200 OK') || text.includes('berhasil') || text.includes('aktif:') || text.includes('selesai')) return 'text-(--green-300)';
   return 'text-(--terminal-text)';
 }
 
 async function copyLogs() {
-  if (!latestLogs.value.length) return;
+  let payload = '';
+  if (groupedDeployLogs.value.length > 0) {
+    payload = groupedDeployLogs.value
+      .map((g) => {
+        const runText = g.runs
+          .map((r) => `--- ${r.timeLabel} (${r.status}) ---\n${r.logs.join('\n')}`)
+          .join('\n');
+        return `=== ${g.label} ===\n${runText}`;
+      })
+      .join('\n\n');
+  } else {
+    payload = latestLogs.value.join('\n');
+  }
+  if (!payload) return;
   try {
-    await navigator.clipboard?.writeText(latestLogs.value.join('\n'));
+    await navigator.clipboard?.writeText(payload);
     copiedLogs.value = true;
     setTimeout(() => {
       copiedLogs.value = false;
@@ -594,35 +678,84 @@ async function copyLogs() {
             </UiCard>
 
             <UiCard padding="lg" class="space-y-3">
-              <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-xs font-semibold uppercase tracking-wide text-(--ink-500) inline-flex items-center gap-1.5">
                   <Terminal class="h-3.5 w-3.5 text-(--ink-700)" aria-hidden="true" />
                   <span>Log Deployment</span>
                 </h2>
 
-                <button
-                  type="button"
-                  :disabled="latestLogs.length === 0"
-                  class="h-7 px-2 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-500) transition-colors cursor-pointer disabled:opacity-45"
-                  @click="copyLogs"
-                >
-                  <Check v-if="copiedLogs" class="h-3.5 w-3.5 text-(--status-success-text)" aria-hidden="true" />
-                  <Copy v-else class="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{{ copiedLogs ? 'Tersalin' : 'Salin log' }}</span>
-                </button>
+                <div class="flex items-center gap-2">
+                  <select
+                    v-if="availableLogDates.length > 0"
+                    v-model="selectedLogDate"
+                    aria-label="Filter tanggal log deployment"
+                    class="h-7 rounded-md border border-(--border) bg-(--card) px-2 text-xs text-(--ink-900) focus:border-(--ink-900) focus:outline-none cursor-pointer"
+                  >
+                    <option value="all">Semua tanggal ({{ availableLogDates.length }})</option>
+                    <option v-for="d in availableLogDates" :key="d" :value="d">
+                      {{ formatLogDateLabel(d) }}
+                    </option>
+                  </select>
+
+                  <button
+                    type="button"
+                    :disabled="totalVisibleLogLines === 0"
+                    class="h-7 px-2 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-500) transition-colors cursor-pointer disabled:opacity-45"
+                    @click="copyLogs"
+                  >
+                    <Check v-if="copiedLogs" class="h-3.5 w-3.5 text-(--status-success-text)" aria-hidden="true" />
+                    <Copy v-else class="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{{ copiedLogs ? 'Tersalin' : 'Salin log' }}</span>
+                  </button>
+                </div>
               </div>
 
               <div class="rounded-md border border-(--ink-900) bg-(--terminal-bg) overflow-hidden">
                 <div class="flex items-center justify-between px-3.5 py-2 border-b border-white/10 text-[11px] font-mono text-(--terminal-muted)">
                   <span>{{ application.name }} · {{ activeArchive?.original_name || '—' }}</span>
-                  <span class="tabular-nums">{{ latestLogs.length }} baris</span>
+                  <span class="tabular-nums">{{ totalVisibleLogLines }} baris</span>
                 </div>
 
                 <div
-                  v-if="latestLogs.length === 0"
+                  v-if="totalVisibleLogLines === 0 && groupedDeployLogs.length === 0"
                   class="p-4 text-center font-mono text-xs text-(--terminal-muted)"
                 >
                   Belum ada log deployment. Klik Generate &amp; Deploy setelah mengunggah arsip valid.
+                </div>
+
+                <div
+                  v-else-if="groupedDeployLogs.length > 0"
+                  role="log"
+                  aria-label="Log proses deployment per tanggal"
+                  class="max-h-80 overflow-y-auto divide-y divide-white/10 font-mono text-xs"
+                >
+                  <div v-for="group in groupedDeployLogs" :key="group.date" class="p-3.5 space-y-3">
+                    <div class="flex items-center justify-between text-[11px] text-(--yellow-300)">
+                      <span class="font-semibold">{{ group.label }}</span>
+                      <span class="text-(--terminal-muted) tabular-nums">{{ group.runs.length }} deploy</span>
+                    </div>
+
+                    <div v-for="run in group.runs" :key="run.id" class="space-y-1">
+                      <div class="flex items-center gap-2 text-[11px] text-(--terminal-muted) pb-0.5">
+                        <span>{{ run.timeLabel }}</span>
+                        <span>·</span>
+                        <span :class="run.status === 'success' ? 'text-(--green-300)' : run.status === 'failed' ? 'text-[#ffb4ab]' : 'text-(--yellow-300)'">
+                          {{ run.status }}
+                        </span>
+                      </div>
+
+                      <p
+                        v-for="(line, index) in run.logs"
+                        :key="index"
+                        :class="['wrap-break-word leading-6', lineClass(line)]"
+                      >
+                        <span class="select-none text-(--terminal-muted) mr-2 tabular-nums">
+                          {{ String(index + 1).padStart(2, '0') }}
+                        </span>
+                        <span>{{ line }}</span>
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
                 <div

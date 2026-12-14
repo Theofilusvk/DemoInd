@@ -88,7 +88,7 @@ export const DEPLOY_PIPELINE_STEPS = [
   {
     key: 'database',
     label: 'Siapkan database terisolasi',
-    detail: 'Membuat user & database MySQL/PostgreSQL khusus akun Anda bila diaktifkan.',
+    detail: 'Backend membuat user & database MySQL/PostgreSQL terisolasi secara otomatis bila diaktifkan.',
   },
   {
     key: 'env',
@@ -97,13 +97,13 @@ export const DEPLOY_PIPELINE_STEPS = [
   },
   {
     key: 'docker',
-    label: 'Generate Dockerfile & skrip deploy',
-    detail: 'Menyusun Dockerfile dan skrip deploy sesuai stack serta arsip proyek.',
+    label: 'Build & jalankan container Docker di server',
+    detail: 'Docker Engine Server menyusun Dockerfile, membangun image, dan menyalakan container.',
   },
   {
     key: 'activate',
-    label: 'Aktifkan paket deployment',
-    detail: 'Mendaftarkan rilis aktif dan mencatat log kesiapan container.',
+    label: 'Verifikasi container & URL aktif',
+    detail: 'Mendaftarkan rilis aktif dan mencatat log output container.',
   },
   {
     key: 'done',
@@ -447,8 +447,13 @@ export function validateEnvValues(
   const errors = {};
   const customErrors = {};
 
-  const activePreset = envKeys.filter((item) => useDatabase || item.category !== 'database');
-  const seenKeys = new Set();
+  // Variabel database (DB_*) otomatis dibuat dan disuntikkan oleh backend saat deploy
+  const activePreset = envKeys.filter((item) => item.category !== 'database');
+  const seenKeys = new Set(
+    useDatabase
+      ? ['DB_CONNECTION', 'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD']
+      : [],
+  );
 
   for (const item of activePreset) {
     seenKeys.add(String(item.key).toUpperCase());

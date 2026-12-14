@@ -146,24 +146,23 @@ class StackEvaluationAndLaravelViewsTest extends TestCase
 
         $generator = app(DeployScriptGenerator::class);
 
-        $bladeVpsScript = $generator->generateScript($bladeApp, null, 'vps');
-        $this->assertStringContainsString('Mode Blade murni', $bladeVpsScript);
-        $this->assertStringNotContainsString('npm run build', $bladeVpsScript);
-
-        $reactVpsScript = $generator->generateScript($reactApp, null, 'vps');
-        $this->assertStringContainsString('npm run build', $reactVpsScript);
-
         $dockerScript = $generator->generateScript($bladeApp, null, 'docker');
         $this->assertStringContainsString('docker build', $dockerScript);
         $this->assertStringContainsString('docker run -d', $dockerScript);
         $this->assertStringContainsString('--cpus=0.5 --memory=512m', $dockerScript);
 
         $bladeDocker = $generator->generateDockerfile($bladeApp);
+        $this->assertStringContainsString('FROM php:8.3-apache', $bladeDocker);
         $this->assertStringNotContainsString('AS frontend', $bladeDocker);
 
         $reactDocker = $generator->generateDockerfile($reactApp);
         $this->assertStringContainsString('FROM node:20-alpine AS frontend', $reactDocker);
+        $this->assertStringContainsString('FROM php:8.3-apache', $reactDocker);
         $this->assertStringContainsString('COPY --from=frontend /app/public/build ./public/build', $reactDocker);
+
+        $this->actingAs($user)
+            ->postJson("/api/applications/{$bladeApp->id}/deployments", ['target' => 'vps'])
+            ->assertStatus(422);
     }
 
     public function test_version_upload_overwrites_single_archive_and_persists_dockerfile_on_deploy(): void

@@ -26,6 +26,7 @@ const emit = defineEmits(['changed']);
 const toastStore = useToastStore();
 
 const items = ref([]);
+const dbStatus = ref(null);
 const loading = ref(false);
 const loadError = ref('');
 
@@ -33,12 +34,8 @@ const showForm = ref(false);
 const editingId = ref(null);
 const editingWasSecret = ref(false);
 const saving = ref(false);
-const provisioningDb = ref(false);
 const deletingId = ref(null);
 const formError = ref('');
-
-const dbEngine = ref('mysql');
-const provisionedBanner = ref(null);
 
 const form = reactive({
   key: '',
@@ -51,7 +48,12 @@ async function fetchEnvVars() {
   loading.value = true;
   loadError.value = '';
   try {
-    items.value = await applicationApi.listEnvVars(props.applicationId);
+    const [envList, statusRes] = await Promise.all([
+      applicationApi.listEnvVars(props.applicationId),
+      applicationApi.getDatabaseStatus(props.applicationId).catch(() => null),
+    ]);
+    items.value = envList;
+    dbStatus.value = statusRes;
   } catch (err) {
     loadError.value = extractApiError(err, 'Gagal memuat daftar environment variables.');
   } finally {
@@ -66,7 +68,7 @@ watch(
     editingId.value = null;
     editingWasSecret.value = false;
     formError.value = '';
-    provisionedBanner.value = null;
+    dbStatus.value = null;
     fetchEnvVars();
   },
   { immediate: true },
@@ -131,34 +133,6 @@ async function handleSubmit() {
   }
 }
 
-async function handleProvisionDb() {
-  if (provisioningDb.value) return;
-  provisioningDb.value = true;
-  try {
-    const res = await applicationApi.provisionDatabase(
-      props.applicationId,
-      dbEngine.value,
-    );
-    provisionedBanner.value = res;
-    await fetchEnvVars();
-    emit('changed');
-    toastStore.push({
-      title: `Database ${res.database} siap digunakan`,
-      description: `User ${res.username} (${res.engine === 'pgsql' ? 'PostgreSQL' : 'MySQL'}) dibuat terisolasi untuk aplikasi ini.`,
-      variant: 'success',
-    });
-  } catch (err) {
-    const label = dbEngine.value === 'pgsql' ? 'PostgreSQL' : 'MySQL';
-    toastStore.push({
-      title: `Gagal membuat database ${label}`,
-      description: extractApiError(err, `Pastikan server ${label} lokal aktif.`),
-      variant: 'error',
-    });
-  } finally {
-    provisioningDb.value = false;
-  }
-}
-
 async function handleDelete(item) {
   deletingId.value = item.id;
   try {
@@ -202,46 +176,30 @@ async function handleDelete(item) {
       </div>
     </div>
 
-    <!-- Bar Provisioning Database Terisolasi (MySQL / PostgreSQL) -->
-    <div class="rounded-md border border-(--border) bg-[#fafbf5] p-3.5 space-y-2.5">
-      <div class="flex flex-wrap items-center justify-between gap-2.5">
-        <div class="flex flex-wrap items-center gap-2">
-          <select
-            v-model="dbEngine"
-            aria-label="Pilih tipe database"
-            class="h-8 rounded-md border border-(--border) bg-(--card) px-2.5 text-xs font-medium text-(--ink-900)"
-          >
-            <option value="mysql">MySQL</option>
-            <option value="pgsql">PostgreSQL</option>
-          </select>
-          <span class="text-xs text-(--ink-500)">
-            Nama DB otomatis dibuat dari ID aplikasi &amp; slug.
-          </span>
-        </div>
-
-        <UiButton
-          variant="outline"
-          size="sm"
-          :loading="provisioningDb"
-          @click="handleProvisionDb"
-        >
-          <Database class="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Buat User &amp; DB Terisolasi</span>
-        </UiButton>
+    <!-- Status Read-Only Database Terisolasi (Otomatis oleh Backend) -->
+    <div class="rounded-md border border-(--border) bg-[#fafbf5] p-3.5 space-y-1.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-xs font-semibold text-(--ink-900) inline-flex items-center gap-1.5">
+          <Database class="h-3.5 w-3.5 text-(--ink-700)" aria-hidden="true" />
+          <span>Database Terisolasi (Otomatis)</span>
+        </p>
+        <UiBadge :variant="dbStatus?.configured ? 'success' : 'neutral'" mono>
+          {{ dbStatus?.configured ? (dbStatus.engine === 'pgsql' ? 'PostgreSQL' : 'MySQL') : 'Tanpa DB' }}
+        </UiBadge>
       </div>
 
-      <div
-        v-if="provisionedBanner"
-        class="rounded border border-(--status-success-text)/35 bg-(--status-success-bg)/60 px-3 py-2 text-xs space-y-1"
-      >
-        <p class="font-semibold text-(--ink-900) inline-flex items-center gap-1.5">
-          <CheckCircle2 class="h-3.5 w-3.5 text-(--status-success-text)" aria-hidden="true" />
-          <span>Kredensial {{ provisionedBanner.engine === 'pgsql' ? 'PostgreSQL (pgAdmin)' : 'MySQL (Workbench)' }} siap</span>
-        </p>
+      <template v-if="dbStatus?.configured">
         <p class="font-mono text-[11px] text-(--ink-900) break-all">
-          Host: {{ provisionedBanner.host }}:{{ provisionedBanner.port }} · DB: {{ provisionedBanner.database }} · User: {{ provisionedBanner.username }} · Pass: {{ provisionedBanner.password }}
+          Host: {{ dbStatus.host }}:{{ dbStatus.port }} · DB: {{ dbStatus.database }} · User: {{ dbStatus.username }}
         </p>
-      </div>
+        <p class="text-[11px] text-(--ink-500) inline-flex items-center gap-1">
+          <CheckCircle2 class="h-3 w-3 text-(--status-success-text) shrink-0" aria-hidden="true" />
+          <span>Dibuat otomatis oleh server saat deploy dan hanya dapat diakses oleh aplikasi Anda.</span>
+        </p>
+      </template>
+      <p v-else class="text-[11px] text-(--ink-500)">
+        Belum ada database yang dibuat. Database disiapkan otomatis oleh server saat deployment dengan mode database aktif.
+      </p>
     </div>
 
     <form

@@ -50,7 +50,7 @@ const mapApplication = (app) => {
     ...app,
     stack: app.stack?.name ?? 'Unknown',
     stack_slug: app.stack?.slug ?? '',
-    url: `https://${app.subdomain || app.slug}.domain.com`,
+    url: app.url || `http://localhost:${9000 + Number(app.id || 0)}`,
     active_version: app.current_version?.version ?? app.active_version ?? '—',
     last_deployed_at: timestamp ? formatWibTimestamp(new Date(timestamp)) : '—',
     versions: Array.isArray(app.versions) ? app.versions : [],
@@ -206,8 +206,8 @@ export const applicationApi = {
     return data.data;
   },
 
-  async provisionDatabase(appId, engine = 'mysql') {
-    const { data } = await http.post(`/applications/${appId}/provision-database`, { engine });
+  async getRuntimeStatus(appId) {
+    const { data } = await http.get(`/applications/${appId}/runtime-status`);
     return data.data;
   },
 

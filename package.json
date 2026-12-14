@@ -4,9 +4,13 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "test:e2e": "playwright test",
+        "test:e2e:bab3": "playwright test tests/e2e/bab3-walkthrough.spec.js",
+        "test:e2e:headed": "playwright test --headed"
     },
     "devDependencies": {
+        "@playwright/test": "^1.66.0",
         "@tailwindcss/vite": "^4.0.0",
         "@vitejs/plugin-vue": "^6.0.11",
         "concurrently": "^10.0.3",

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 use RuntimeException;
 use Throwable;
@@ -19,9 +20,17 @@ class AuthService
 {
     public function register(array $data): array
     {
+        $email = strtolower(trim((string) $data['email']));
+
+        if (User::whereRaw('LOWER(email) = ?', [$email])->exists()) {
+            throw ValidationException::withMessages([
+                'email' => ['Email sudah terdaftar. Gunakan email lain atau masuk ke akun Anda.'],
+            ]);
+        }
+
         $user = User::create([
-            'name' => $data['name'],
-            'email' => strtolower(trim((string) $data['email'])),
+            'name' => trim((string) $data['name']),
+            'email' => $email,
             'password' => $data['password'],
             'role' => 'user',
             'email_verified_at' => null,
@@ -107,6 +116,13 @@ class AuthService
             return ['status' => 'invalid'];
         }
 
+        if ($user->role === 'admin') {
+            return [
+                'status' => 'admin_only',
+                'user' => $user,
+            ];
+        }
+
         if ((bool) config('auth.require_email_verification', true) && ! $user->email_verified_at) {
             return [
                 'status' => 'unverified',
@@ -118,6 +134,28 @@ class AuthService
             'status' => 'ok',
             'user' => $user,
             'token' => $user->createToken('api-token')->plainTextToken,
+        ];
+    }
+
+    public function adminLogin(string $email, string $password): array
+    {
+        $user = User::where('email', strtolower(trim($email)))->first();
+
+        if (! $user || ! Hash::check($password, $user->password)) {
+            return ['status' => 'invalid'];
+        }
+
+        if ($user->role !== 'admin') {
+            return [
+                'status' => 'forbidden',
+                'user' => $user,
+            ];
+        }
+
+        return [
+            'status' => 'ok',
+            'user' => $user,
+            'token' => $user->createToken('admin-api-token')->plainTextToken,
         ];
     }
 
@@ -201,10 +239,14 @@ class AuthService
         }
 
         $user = User::where('google_id', $googleId)
-            ->orWhere('email', $email)
+            ->orWhereRaw('LOWER(email) = ?', [$email])
             ->first();
 
         if ($user) {
+            if ($user->role === 'admin') {
+                throw new RuntimeException('Akun administrator hanya dapat masuk melalui halaman login admin (/admin/login).');
+            }
+
             $updates = [
                 'google_id' => $user->google_id ?: $googleId,
                 'avatar' => $avatar ?: $user->avatar,

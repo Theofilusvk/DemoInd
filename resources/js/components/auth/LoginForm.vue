@@ -29,6 +29,7 @@ const touched = reactive({
 
 const submitting = ref(false);
 const serverError = ref('');
+const adminLoginRequired = ref(false);
 const unverifiedEmail = ref('');
 const resending = ref(false);
 const resendSuccessMessage = ref('');
@@ -55,6 +56,7 @@ function validateField(field) {
 function handleFieldUpdate(field, value) {
   form[field] = value;
   serverError.value = '';
+  adminLoginRequired.value = false;
   if (field === 'email') {
     unverifiedEmail.value = '';
     resendSuccessMessage.value = '';
@@ -67,6 +69,7 @@ function handleFieldUpdate(field, value) {
 
 async function handleSubmit() {
   serverError.value = '';
+  adminLoginRequired.value = false;
   unverifiedEmail.value = '';
   resendSuccessMessage.value = '';
   touched.email = true;
@@ -91,6 +94,9 @@ async function handleSubmit() {
       if (result.code === 'EMAIL_NOT_VERIFIED') {
         unverifiedEmail.value = result.email || form.email.trim();
         return;
+      }
+      if (result.code === 'ADMIN_LOGIN_REQUIRED') {
+        adminLoginRequired.value = true;
       }
       serverError.value = result.message;
       return;
@@ -202,9 +208,18 @@ function handleGoogleLogin() {
       class="rounded-md border border-(--status-error-text)/35 bg-(--status-error-bg) p-3.5 flex items-start gap-2.5 text-sm"
     >
       <XCircle class="h-4 w-4 text-(--status-error-text) shrink-0 mt-0.5" aria-hidden="true" />
-      <p class="text-xs font-medium text-(--status-error-text) leading-relaxed">
-        {{ serverError }}
-      </p>
+      <div class="space-y-1.5">
+        <p class="text-xs font-medium text-(--status-error-text) leading-relaxed">
+          {{ serverError }}
+        </p>
+        <RouterLink
+          v-if="adminLoginRequired"
+          to="/admin/login"
+          class="inline-block text-xs font-semibold text-(--ink-900) underline underline-offset-4 hover:text-(--ink-700)"
+        >
+          Buka halaman login admin →
+        </RouterLink>
+      </div>
     </div>
 
     <div class="space-y-4">

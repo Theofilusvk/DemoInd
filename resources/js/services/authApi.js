@@ -31,7 +31,28 @@ export const authApi = {
           message: data.message || 'Email Anda belum diverifikasi.',
         };
       }
+      if (status === 403 && data?.code === 'ADMIN_LOGIN_REQUIRED') {
+        return {
+          ok: false,
+          code: 'ADMIN_LOGIN_REQUIRED',
+          message: data.message || 'Akun administrator hanya dapat masuk melalui halaman login admin.',
+        };
+      }
       return { ok: false, message: extractError(error, 'Email atau kata sandi salah.') };
+    }
+  },
+
+  async adminLogin(credentials) {
+    try {
+      const { data } = await http.post('/auth/admin/login', credentials);
+      return { ok: true, user: data.data.user, token: data.data.token };
+    } catch (error) {
+      const data = error.response?.data;
+      return {
+        ok: false,
+        code: data?.code || null,
+        message: extractError(error, 'Email atau kata sandi admin salah.'),
+      };
     }
   },
 

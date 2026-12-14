@@ -5,16 +5,13 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  Copy,
+  Container,
   Database,
-  Eye,
-  EyeOff,
   Loader2,
   Plus,
   Rocket,
   Save,
   ShieldCheck,
-  Sparkles,
   Trash2,
 } from 'lucide-vue-next';
 import { UiBadge, UiButton, UiCard, UiInput } from '@/components/ui';
@@ -65,17 +62,9 @@ const props = defineProps({
     type: String,
     default: 'mysql',
   },
-  provisionedDb: {
-    type: Object,
-    default: null,
-  },
   detectedEnvSource: {
     type: String,
     default: null,
-  },
-  deployTarget: {
-    type: String,
-    default: 'docker',
   },
   envKeys: {
     type: Array,
@@ -93,10 +82,6 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  provisioningDb: {
-    type: Boolean,
-    default: false,
-  },
   savingDraft: {
     type: Boolean,
     default: false,
@@ -110,12 +95,10 @@ const props = defineProps({
 const emit = defineEmits([
   'update:useDatabase',
   'update:dbEngine',
-  'update:deployTarget',
   'update-env',
   'add-custom-env',
   'update-custom-env',
   'remove-custom-env',
-  'provision-db',
   'save-draft',
   'prev',
   'deploy',
@@ -123,15 +106,14 @@ const emit = defineEmits([
 
 const authStore = useAuthStore();
 const submittedAttempt = ref(false);
-const showProvisionedPassword = ref(false);
-const copiedField = ref('');
 
 const hasDatabasePreset = computed(() =>
   props.envKeys.some((item) => item.category === 'database'),
 );
 
+// Hanya tampilkan variabel non-database karena DB_* diisi otomatis oleh backend saat deploy
 const visibleEnvKeys = computed(() =>
-  props.envKeys.filter((item) => props.useDatabase || item.category !== 'database'),
+  props.envKeys.filter((item) => item.category !== 'database'),
 );
 
 const validation = computed(() =>
@@ -142,7 +124,9 @@ const validation = computed(() =>
 );
 
 const appSlug = computed(() => slugifyAppName(props.appName) || 'aplikasi-baru');
-const targetDomain = computed(() => `${appSlug.value}.domain.com`);
+const runtimePortLabel = computed(() =>
+  props.applicationId ? `http://localhost:${9000 + Number(props.applicationId)}` : 'Port container otomatis di server',
+);
 const dbPreview = computed(() =>
   buildIsolatedDbPreview(authStore.user, props.appName, props.applicationId),
 );
@@ -161,19 +145,6 @@ function stepStatus(index) {
   if (props.deployStageIndex === index) return 'running';
   return 'pending';
 }
-
-async function copyCredential(key, value) {
-  if (!value) return;
-  try {
-    await navigator.clipboard?.writeText(String(value));
-    copiedField.value = key;
-    setTimeout(() => {
-      copiedField.value = '';
-    }, 1500);
-  } catch {
-    copiedField.value = '';
-  }
-}
 </script>
 
 <template>
@@ -183,11 +154,11 @@ async function copyCredential(key, value) {
         Langkah 5: Database, environment, dan deploy
       </h2>
       <p class="text-sm text-(--ink-500)">
-        Tinjau ringkasan submission, buat user &amp; database terisolasi otomatis (MySQL / PostgreSQL), lalu lengkapi variabel environment untuk <code class="font-mono text-xs text-(--ink-900)">{{ targetDomain }}</code>.
+        Tinjau ringkasan submission, pilih engine database (jika dipakai), lalu jalankan build &amp; container otomatis di Docker Engine Server.
       </p>
     </div>
 
-    <!-- Ringkasan Submission sebelum simpan akhir -->
+    <!-- Ringkasan Submission sebelum simpan & deploy -->
     <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-(--border) border border-(--border) rounded-md overflow-hidden">
       <div class="bg-[#fafbf5] p-3.5">
         <dt class="text-[11px] uppercase tracking-wide text-(--ink-500)">Aplikasi</dt>
@@ -195,7 +166,7 @@ async function copyCredential(key, value) {
           {{ appName || '—' }}
         </dd>
         <dd class="font-mono text-[11px] text-(--ink-500) truncate">
-          {{ targetDomain }}
+          {{ runtimePortLabel }}
         </dd>
       </div>
       <div class="bg-[#fafbf5] p-3.5">
@@ -216,12 +187,12 @@ async function copyCredential(key, value) {
       <div class="bg-[#fafbf5] p-3.5">
         <dt class="text-[11px] uppercase tracking-wide text-(--ink-500)">Mode database</dt>
         <dd class="mt-0.5 text-xs font-semibold text-(--ink-900)">
-          {{ useDatabase ? (dbEngine === 'pgsql' ? 'PostgreSQL' : 'MySQL') : 'Tanpa database' }}
+          {{ useDatabase ? (dbEngine === 'pgsql' ? 'PostgreSQL (Otomatis)' : 'MySQL (Otomatis)') : 'Tanpa database' }}
         </dd>
       </div>
     </dl>
 
-    <!-- Toggle & Provisioning Database Terisolasi (MySQL / PostgreSQL) -->
+    <!-- Pilihan Mode & Engine Database (Backend Auto-Provision saat Deploy) -->
     <div class="rounded-md border border-(--border) bg-(--card) p-5 space-y-5">
       <div class="flex items-start gap-3">
         <input
@@ -237,7 +208,7 @@ async function copyCredential(key, value) {
             <span>Aplikasi ini menggunakan database</span>
           </span>
           <p class="text-(--ink-500) leading-relaxed">
-            Matikan jika proyek Anda tidak memakai database agar kolom <code class="font-mono">DB_*</code> dilewati.
+            Matikan jika proyek Anda tidak memakai database. Jika aktif, backend otomatis menyiapkan 1 user &amp; 1 database terisolasi saat deploy.
           </p>
         </label>
       </div>
@@ -248,7 +219,7 @@ async function copyCredential(key, value) {
             Pilih tipe database (MySQL / PostgreSQL)
           </p>
           <span class="text-[11px] text-(--ink-500)">
-            Nama DB otomatis dibuat dari ID aplikasi &amp; slug
+            Dibuat otomatis 1x oleh server saat deploy
           </span>
         </div>
 
@@ -275,174 +246,54 @@ async function copyCredential(key, value) {
           </button>
         </div>
 
-        <div class="rounded-md border border-(--border) bg-[#fafbf5] p-4 space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="space-y-1">
-              <p class="text-xs font-semibold text-(--ink-900)">
-                Identitas Database Otomatis
-              </p>
-              <p class="font-mono text-xs text-(--ink-700)">
-                User: <strong class="text-(--ink-900)">{{ dbPreview.dbUsername }}</strong> · DB: <strong class="text-(--ink-900)">{{ dbPreview.dbName }}</strong>
-              </p>
-            </div>
-
-            <UiButton
-              variant="outline"
-              size="md"
-              class="shrink-0"
-              :loading="provisioningDb"
-              @click="emit('provision-db')"
-            >
-              <Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Buat User &amp; DB {{ dbEngine === 'pgsql' ? 'PostgreSQL' : 'MySQL' }}</span>
-            </UiButton>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 text-[11px] text-(--ink-700) pt-1 border-t border-(--border)/60">
-            <ShieldCheck class="h-3.5 w-3.5 text-(--status-success-text) shrink-0" aria-hidden="true" />
-            <span>
-              Isolasi multi-tenant: User <code class="font-mono font-semibold text-(--ink-900)">{{ dbPreview.dbUsername }}</code> hanya dapat mengakses database milik aplikasi Anda dan siap dibuka di MySQL Workbench / pgAdmin.
-            </span>
-          </div>
-        </div>
-
-        <!-- Panel kredensial DB yang berhasil di-provision (Workbench / pgAdmin ready) -->
-        <div
-          v-if="provisionedDb"
-          class="rounded-md border border-(--status-success-text)/35 bg-(--status-success-bg)/55 p-4 space-y-3"
-        >
+        <div class="rounded-md border border-(--border) bg-[#fafbf5] p-4 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="text-xs font-semibold text-(--ink-900) inline-flex items-center gap-1.5">
-              <CheckCircle2 class="h-4 w-4 text-(--status-success-text)" aria-hidden="true" />
-              <span>Database Siap · Kredensial {{ provisionedDb.engine === 'pgsql' ? 'PostgreSQL (pgAdmin)' : 'MySQL (Workbench)' }}</span>
+            <p class="text-xs font-semibold text-(--ink-900)">
+              Identitas Database Otomatis (Preview)
             </p>
             <UiBadge variant="success" mono>
-              Terisolasi
+              Auto-provision di Backend
             </UiBadge>
           </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono">
-            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-2">
-              <p class="text-[10px] text-(--ink-500) uppercase">Host : Port</p>
-              <p class="font-semibold text-(--ink-900) truncate">{{ provisionedDb.host }}:{{ provisionedDb.port }}</p>
-            </div>
-            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-2 flex items-center justify-between gap-1">
-              <div class="min-w-0">
-                <p class="text-[10px] text-(--ink-500) uppercase">Database</p>
-                <p class="font-semibold text-(--ink-900) truncate">{{ provisionedDb.database }}</p>
-              </div>
-              <button
-                type="button"
-                aria-label="Salin nama database"
-                class="p-1 text-(--ink-500) hover:text-(--ink-900) cursor-pointer"
-                @click="copyCredential('db', provisionedDb.database)"
-              >
-                <Check v-if="copiedField === 'db'" class="h-3.5 w-3.5 text-(--status-success-text)" />
-                <Copy v-else class="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-2 flex items-center justify-between gap-1">
-              <div class="min-w-0">
-                <p class="text-[10px] text-(--ink-500) uppercase">Username</p>
-                <p class="font-semibold text-(--ink-900) truncate">{{ provisionedDb.username }}</p>
-              </div>
-              <button
-                type="button"
-                aria-label="Salin username database"
-                class="p-1 text-(--ink-500) hover:text-(--ink-900) cursor-pointer"
-                @click="copyCredential('user', provisionedDb.username)"
-              >
-                <Check v-if="copiedField === 'user'" class="h-3.5 w-3.5 text-(--status-success-text)" />
-                <Copy v-else class="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <div class="rounded border border-(--border) bg-(--card) px-2.5 py-2 flex items-center justify-between gap-1">
-              <div class="min-w-0">
-                <p class="text-[10px] text-(--ink-500) uppercase">Password</p>
-                <p class="font-semibold text-(--ink-900) truncate">
-                  {{ showProvisionedPassword ? provisionedDb.password : '••••••••••••' }}
-                </p>
-              </div>
-              <div class="flex items-center gap-0.5 shrink-0">
-                <button
-                  type="button"
-                  aria-label="Tampilkan atau sembunyikan password database"
-                  class="p-1 text-(--ink-500) hover:text-(--ink-900) cursor-pointer"
-                  @click="showProvisionedPassword = !showProvisionedPassword"
-                >
-                  <EyeOff v-if="showProvisionedPassword" class="h-3.5 w-3.5" />
-                  <Eye v-else class="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Salin password database"
-                  class="p-1 text-(--ink-500) hover:text-(--ink-900) cursor-pointer"
-                  @click="copyCredential('pass', provisionedDb.password)"
-                >
-                  <Check v-if="copiedField === 'pass'" class="h-3.5 w-3.5 text-(--status-success-text)" />
-                  <Copy v-else class="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <p v-if="provisionedDb.isolation_note" class="text-[11px] text-(--ink-700)">
-            {{ provisionedDb.isolation_note }}
+          <p class="font-mono text-xs text-(--ink-700)">
+            User: <strong class="text-(--ink-900)">{{ dbPreview.dbUsername }}</strong> · DB: <strong class="text-(--ink-900)">{{ dbPreview.dbName }}</strong>
           </p>
+          <div class="flex items-start gap-2 text-[11px] text-(--ink-700) pt-1 border-t border-(--border)/60">
+            <ShieldCheck class="h-3.5 w-3.5 text-(--status-success-text) shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              Kredensial <code class="font-mono">DB_*</code> disuntikkan otomatis ke container oleh server saat Anda menekan <strong>Simpan dan deploy</strong> (idempoten, aman dari duplikasi DB, dan siap dilihat di halaman Detail).
+            </span>
+          </div>
         </div>
       </div>
     </div>
 
     <form id="submission-env-form" class="space-y-6 pt-2" novalidate @submit.prevent="handleSubmit">
-      <!-- Target server deploy (Docker Engine Lokal vs VPS Docker + Nginx) -->
-      <fieldset class="space-y-2.5">
-        <legend class="text-xs font-semibold uppercase tracking-wide text-(--ink-500)">
-          Target Panduan &amp; Skrip Deploy
-        </legend>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button
-            type="button"
-            :aria-pressed="deployTarget === 'docker' ? 'true' : 'false'"
-            :class="[
-              'rounded-md border p-3.5 text-left transition-colors cursor-pointer',
-              deployTarget === 'docker'
-                ? 'border-(--ink-900) bg-[#fafcf2]'
-                : 'border-(--border) bg-(--card) hover:border-(--ink-500)',
-            ]"
-            @click="emit('update:deployTarget', 'docker')"
-          >
-            <p class="text-xs font-semibold text-(--ink-900)">Docker Engine (Lokal)</p>
-            <p class="mt-1 text-xs text-(--ink-500) leading-relaxed">
-              Container lokal otomatis via Docker Engine (Dockerfile + batas CPU/RAM + .env).
+      <!-- Runtime Server Docker Engine -->
+      <div class="rounded-md border border-(--border) bg-[#fafbf5] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <Container class="h-4 w-4 text-(--ink-900) shrink-0" aria-hidden="true" />
+          <div>
+            <p class="text-xs font-semibold text-(--ink-900)">
+              Runtime: Docker Engine Server DemoInd
             </p>
-          </button>
-
-          <button
-            type="button"
-            :aria-pressed="deployTarget === 'vps' ? 'true' : 'false'"
-            :class="[
-              'rounded-md border p-3.5 text-left transition-colors cursor-pointer',
-              deployTarget === 'vps'
-                ? 'border-(--ink-900) bg-[#fafcf2]'
-                : 'border-(--border) bg-(--card) hover:border-(--ink-500)',
-            ]"
-            @click="emit('update:deployTarget', 'vps')"
-          >
-            <p class="text-xs font-semibold text-(--ink-900)">VPS Server (Docker + Nginx)</p>
-            <p class="mt-1 text-xs text-(--ink-500) leading-relaxed">
-              Deploy container Docker ke server Linux/VPS dengan reverse proxy Nginx &amp; HTTPS.
+            <p class="text-[11px] text-(--ink-500)">
+              Server otomatis membangun image dari Dockerfile dan menjalankan container ({{ appSlug }} · 0.5 CPU / 512 MB RAM).
             </p>
-          </button>
+          </div>
         </div>
-      </fieldset>
+        <UiBadge variant="info" mono>
+          Docker Engine Only
+        </UiBadge>
+      </div>
 
       <div class="divide-y divide-(--border) border border-(--border) rounded-md">
         <div v-if="visibleEnvKeys.length === 0" class="p-6 text-center bg-(--card) space-y-1">
           <p class="text-sm font-semibold text-(--ink-900)">
-            Tidak ada variabel bawaan yang perlu diisi
+            Tidak ada variabel bawaan yang perlu diisi manual
           </p>
           <p class="text-xs text-(--ink-500)">
-            Anda dapat menambahkan variabel custom di bawah atau langsung melanjutkan ke proses simpan &amp; deploy.
+            Variabel database (jika aktif) diisi otomatis oleh server. Anda dapat menambahkan variabel custom di bawah atau langsung deploy.
           </p>
         </div>
 
@@ -566,7 +417,7 @@ async function copyCredential(key, value) {
     </form>
 
     <div class="flex flex-wrap items-center justify-between gap-3 border-t border-(--border) pt-4">
-      <UiButton variant="subtle" size="md" :disabled="deploying || provisioningDb || savingDraft" @click="emit('prev')">
+      <UiButton variant="subtle" size="md" :disabled="deploying || savingDraft" @click="emit('prev')">
         <ArrowLeft class="h-4 w-4" aria-hidden="true" />
         <span>Kembali</span>
       </UiButton>
@@ -577,7 +428,7 @@ async function copyCredential(key, value) {
           variant="outline"
           size="md"
           :loading="savingDraft"
-          :disabled="deploying || provisioningDb || savingDraft"
+          :disabled="deploying || savingDraft"
           @click="emit('save-draft')"
         >
           <Save class="h-4 w-4" aria-hidden="true" />
@@ -590,7 +441,7 @@ async function copyCredential(key, value) {
           variant="primary"
           size="md"
           :loading="deploying"
-          :disabled="deploying || provisioningDb || savingDraft"
+          :disabled="deploying || savingDraft"
         >
           <Rocket class="h-4 w-4" aria-hidden="true" />
           <span>Simpan dan deploy</span>
@@ -605,17 +456,17 @@ async function copyCredential(key, value) {
       <Loader2 class="h-5 w-5 text-(--status-info-text) animate-spin shrink-0" aria-hidden="true" />
       <div class="space-y-0.5">
         <p class="text-sm font-semibold text-(--ink-900)">
-          Sedang memproses submission &amp; menyiapkan paket Docker...
+          Sedang membangun image &amp; menjalankan container Docker di server...
         </p>
         <p class="text-xs text-(--ink-700)">
-          Mohon tunggu hingga proses selesai. Jangan tutup atau refresh halaman ini.
+          Proses build dapat memakan waktu beberapa saat. Jangan tutup atau refresh halaman ini.
         </p>
       </div>
     </div>
 
     <div class="space-y-1 border-b border-(--border) pb-4">
       <h2 class="text-base font-semibold text-(--ink-900)">
-        Menyimpan konfigurasi {{ targetDomain }}
+        Menyiapkan container {{ appName }}
       </h2>
       <p class="text-sm text-(--ink-500)">
         Anda akan diarahkan ke halaman detail aplikasi setelah seluruh tahapan selesai.

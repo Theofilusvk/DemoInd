@@ -113,12 +113,21 @@ export const useDeploymentsStore = defineStore('deployments', () => {
     }
   }
 
-  async function deployApplication(appId, { target = 'vps', app_version_id = null } = {}) {
+  async function deployApplication(
+    appId,
+    { target = 'docker', app_version_id = null, use_database = undefined, db_engine = undefined } = {},
+  ) {
     actionLoadingId.value = appId;
     try {
-      const payload = { target };
+      const payload = { target: 'docker' };
       if (app_version_id) {
         payload.app_version_id = app_version_id;
+      }
+      if (typeof use_database === 'boolean') {
+        payload.use_database = use_database;
+      }
+      if (db_engine) {
+        payload.db_engine = db_engine;
       }
       const res = await applicationApi.triggerDeploy(appId, payload);
       const updatedApp = await applicationApi.get(appId);
@@ -130,9 +139,15 @@ export const useDeploymentsStore = defineStore('deployments', () => {
         logs: res.logs ?? [],
       };
     } catch (err) {
+      try {
+        const refreshed = await applicationApi.get(appId);
+        replaceItem(refreshed);
+      } catch {
+        // Ignore refresh error when app itself failed to load.
+      }
       return {
         ok: false,
-        message: extractApiError(err, 'Gagal menjalankan deployment aplikasi.'),
+        message: extractApiError(err, 'Gagal menjalankan container Docker aplikasi.'),
       };
     } finally {
       actionLoadingId.value = null;

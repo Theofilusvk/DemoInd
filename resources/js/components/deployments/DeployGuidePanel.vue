@@ -6,7 +6,8 @@ import {
   Container,
   Copy,
   Download,
-  FileCode2,
+  ExternalLink,
+  RefreshCw,
   Rocket,
   Server,
 } from 'lucide-vue-next';
@@ -34,42 +35,59 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['deploy']);
-
 const toastStore = useToastStore();
 
-const activeTarget = ref('docker');
 const guideData = ref(null);
+const runtimeStatus = ref(null);
 const loading = ref(false);
+const loadingRuntime = ref(false);
 const loadError = ref('');
-const copiedScript = ref(false);
 const copiedDockerfile = ref(false);
-const copiedStepIndex = ref(-1);
-const downloadingScript = ref(false);
-const downloadingGuide = ref(false);
 const downloadingDockerfile = ref(false);
-const showDockerfile = ref(true);
+const showDockerfile = ref(false);
 
-const activeGuide = computed(() => guideData.value?.guides?.[activeTarget.value] ?? null);
+const dockerSpecs = computed(() => guideData.value?.guides?.docker?.prerequisites ?? []);
 
-async function fetchGuide() {
+const runtimeBadge = computed(() => {
+  if (!runtimeStatus.value) return { label: 'Memeriksa...', variant: 'neutral' };
+  if (runtimeStatus.value.running) return { label: 'Container Aktif', variant: 'success' };
+  if (runtimeStatus.value.state === 'daemon_offline') return { label: 'Docker Offline', variant: 'error' };
+  if (runtimeStatus.value.state === 'not_created') return { label: 'Belum Dibangun', variant: 'neutral' };
+  return { label: runtimeStatus.value.state || 'Berhenti', variant: 'warning' };
+});
+
+async function fetchGuideAndRuntime() {
   if (!props.applicationId) return;
   loading.value = true;
   loadError.value = '';
   try {
-    guideData.value = await applicationApi.getDeployGuide(props.applicationId, {
-      target: activeTarget.value,
-    });
+    const [guideRes, rtRes] = await Promise.all([
+      applicationApi.getDeployGuide(props.applicationId, { target: 'docker' }),
+      applicationApi.getRuntimeStatus(props.applicationId).catch(() => null),
+    ]);
+    guideData.value = guideRes;
+    runtimeStatus.value = rtRes;
   } catch (err) {
-    loadError.value = extractApiError(err, 'Gagal memuat panduan & skrip deploy.');
+    loadError.value = extractApiError(err, 'Gagal memuat informasi runtime Docker.');
   } finally {
     loading.value = false;
   }
 }
 
+async function refreshRuntime() {
+  if (!props.applicationId || loadingRuntime.value) return;
+  loadingRuntime.value = true;
+  try {
+    runtimeStatus.value = await applicationApi.getRuntimeStatus(props.applicationId);
+  } finally {
+    loadingRuntime.value = false;
+  }
+}
+
 watch(
-  () => [props.applicationId, props.refreshKey, activeTarget.value],
+  () => [props.applicationId, props.refreshKey],
   () => {
-    fetchGuide();
+    fetchGuideAndRuntime();
   },
   { immediate: true },
 );
@@ -83,20 +101,6 @@ function triggerBlobDownload(blob, filename) {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
-}
-
-async function copyScript() {
-  const content = guideData.value?.script_preview;
-  if (!content) return;
-  try {
-    await navigator.clipboard?.writeText(content);
-    copiedScript.value = true;
-    setTimeout(() => {
-      copiedScript.value = false;
-    }, 1800);
-  } catch {
-    copiedScript.value = false;
-  }
 }
 
 async function copyDockerfile() {
@@ -120,7 +124,6 @@ async function handleDownloadDockerfile() {
     triggerBlobDownload(blob, filename);
     toastStore.push({
       title: 'Dockerfile diunduh',
-      description: 'Gunakan docker build & docker run sesuai komentar batas resource pada berkas.',
       variant: 'success',
     });
   } catch (err) {
@@ -133,76 +136,18 @@ async function handleDownloadDockerfile() {
     downloadingDockerfile.value = false;
   }
 }
-
-async function copyStepCommand(command, index) {
-  if (!command) return;
-  try {
-    await navigator.clipboard?.writeText(command);
-    copiedStepIndex.value = index;
-    setTimeout(() => {
-      copiedStepIndex.value = -1;
-    }, 1500);
-  } catch {
-    copiedStepIndex.value = -1;
-  }
-}
-
-async function handleDownloadScript() {
-  downloadingScript.value = true;
-  try {
-    const { blob, filename } = await applicationApi.downloadDeployScript(props.applicationId, {
-      target: activeTarget.value,
-    });
-    triggerBlobDownload(blob, filename);
-    toastStore.push({
-      title: `Skrip ${filename} diunduh`,
-      description: 'Skrip berisi seluruh nilai environment variable aplikasi Anda.',
-      variant: 'success',
-    });
-  } catch (err) {
-    toastStore.push({
-      title: 'Gagal mengunduh skrip deploy',
-      description: extractApiError(err, 'Coba beberapa saat lagi.'),
-      variant: 'error',
-    });
-  } finally {
-    downloadingScript.value = false;
-  }
-}
-
-async function handleDownloadGuide() {
-  downloadingGuide.value = true;
-  try {
-    const { blob, filename } = await applicationApi.downloadDeployGuide(props.applicationId, {
-      target: activeTarget.value,
-    });
-    triggerBlobDownload(blob, filename);
-    toastStore.push({
-      title: `Panduan ${filename} diunduh`,
-      variant: 'success',
-    });
-  } catch (err) {
-    toastStore.push({
-      title: 'Gagal mengunduh panduan deploy',
-      description: extractApiError(err, 'Coba beberapa saat lagi.'),
-      variant: 'error',
-    });
-  } finally {
-    downloadingGuide.value = false;
-  }
-}
 </script>
 
 <template>
-  <section aria-labelledby="detail-guide-heading" class="space-y-4 border-t border-(--border) pt-5">
+  <section aria-labelledby="detail-runtime-heading" class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2 flex-wrap">
         <h3
-          id="detail-guide-heading"
+          id="detail-runtime-heading"
           class="text-xs font-semibold uppercase tracking-wide text-(--ink-500) inline-flex items-center gap-1.5"
         >
           <Server class="h-3.5 w-3.5 text-(--ink-700)" aria-hidden="true" />
-          <span>Panduan &amp; Skrip Deploy</span>
+          <span>Docker Engine Runtime (Server)</span>
         </h3>
         <UiBadge v-if="guideData" :variant="guideData.has_database ? 'info' : 'neutral'" mono>
           {{ guideData.has_database ? 'Pakai database' : 'Tanpa database' }}
@@ -216,46 +161,14 @@ async function handleDownloadGuide() {
         :loading="deploying"
         :title="
           hasValidatedVersion
-            ? 'Jalankan deploy dan simpan skrip & log ke riwayat'
+            ? 'Build image Docker dan jalankan container di server'
             : 'Unggah dan validasi arsip ZIP terlebih dahulu'
         "
-        @click="emit('deploy', { target: activeTarget })"
+        @click="emit('deploy', { target: 'docker' })"
       >
         <Rocket class="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Generate &amp; Deploy</span>
+        <span>Deploy / Rebuild di Server</span>
       </UiButton>
-    </div>
-
-    <!-- Pemilih target deploy -->
-    <div role="tablist" aria-label="Target server deploy" class="inline-flex rounded-md border border-(--border) bg-(--bg) p-1 gap-1">
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTarget === 'docker' ? 'true' : 'false'"
-        :class="[
-          'h-7 px-3 rounded-sm text-xs font-medium transition-colors cursor-pointer',
-          activeTarget === 'docker'
-            ? 'bg-(--ink-900) text-white'
-            : 'text-(--ink-700) hover:text-(--ink-900)',
-        ]"
-        @click="activeTarget = 'docker'"
-      >
-        Docker Engine (Lokal)
-      </button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="activeTarget === 'vps' ? 'true' : 'false'"
-        :class="[
-          'h-7 px-3 rounded-sm text-xs font-medium transition-colors cursor-pointer',
-          activeTarget === 'vps'
-            ? 'bg-(--ink-900) text-white'
-            : 'text-(--ink-700) hover:text-(--ink-900)',
-        ]"
-        @click="activeTarget = 'vps'"
-      >
-        VPS (Docker + Nginx)
-      </button>
     </div>
 
     <div
@@ -267,7 +180,7 @@ async function handleDownloadGuide() {
         <AlertCircle class="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>{{ loadError }}</span>
       </div>
-      <UiButton variant="outline" size="sm" @click="fetchGuide">
+      <UiButton variant="outline" size="sm" @click="fetchGuideAndRuntime">
         Muat ulang
       </UiButton>
     </div>
@@ -276,49 +189,58 @@ async function handleDownloadGuide() {
       v-else-if="loading && !guideData"
       class="rounded-md border border-(--border) bg-(--card) p-4 text-xs text-(--ink-500)"
     >
-      Menyusun skrip dan panduan deploy...
+      Memeriksa status runtime Docker server...
     </div>
 
     <template v-else-if="guideData">
-      <!-- Pratinjau skrip deploy.sh -->
-      <div class="space-y-2">
+      <!-- Status Container Langsung di Server -->
+      <div class="rounded-md border border-(--border) bg-[#fafbf5] p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <p class="text-xs font-semibold text-(--ink-900) inline-flex items-center gap-1.5">
-            <FileCode2 class="h-3.5 w-3.5 text-(--ink-700)" aria-hidden="true" />
-            <span class="font-mono">{{ guideData.script_filename }}</span>
-          </p>
-
-          <div class="flex items-center gap-1.5">
-            <button
-              type="button"
-              class="h-7 px-2 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-700) hover:text-(--ink-900) hover:border-(--ink-500) transition-colors cursor-pointer"
-              @click="copyScript"
-            >
-              <Check v-if="copiedScript" class="h-3.5 w-3.5 text-(--status-success-text)" aria-hidden="true" />
-              <Copy v-else class="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{{ copiedScript ? 'Tersalin' : 'Salin skrip' }}</span>
-            </button>
-
-            <UiButton
-              variant="outline"
-              size="sm"
-              :loading="downloadingScript"
-              @click="handleDownloadScript"
-            >
-              <Download class="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Unduh .sh</span>
-            </UiButton>
+          <div class="flex items-center gap-2 flex-wrap">
+            <UiBadge :variant="runtimeBadge.variant">
+              {{ runtimeBadge.label }}
+            </UiBadge>
+            <code class="font-mono text-xs text-(--ink-900)">
+              {{ runtimeStatus?.container_name || guideData.container_name }}
+            </code>
           </div>
+
+          <button
+            type="button"
+            class="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-(--border) bg-(--card) text-xs font-medium text-(--ink-700) hover:text-(--ink-900) cursor-pointer"
+            :disabled="loadingRuntime"
+            @click="refreshRuntime"
+          >
+            <RefreshCw :class="['h-3 w-3', loadingRuntime ? 'animate-spin' : '']" aria-hidden="true" />
+            <span>Cek status</span>
+          </button>
         </div>
 
-        <pre class="rounded-md border border-(--ink-900) bg-(--terminal-bg) text-(--terminal-text) p-3.5 max-h-60 overflow-auto font-mono text-[11px] leading-5">{{ guideData.script_preview }}</pre>
+        <div class="text-xs text-(--ink-700) flex flex-wrap items-center gap-2">
+          <span>URL Aplikasi:</span>
+          <a
+            v-if="runtimeStatus?.running"
+            :href="runtimeStatus.url || guideData.app_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-mono font-semibold text-(--ink-900) underline underline-offset-2 inline-flex items-center gap-1"
+          >
+            <span>{{ runtimeStatus.url || guideData.app_url }}</span>
+            <ExternalLink class="h-3 w-3" aria-hidden="true" />
+          </a>
+          <code v-else class="font-mono text-(--ink-500)">
+            {{ runtimeStatus?.url || guideData.app_url }}
+          </code>
+        </div>
 
-        <p class="text-[11px] text-(--ink-500)">
-          Pratinjau menyamarkan variabel <em>secret</em> menjadi <code class="font-mono">********</code>. Nilai asli terisi otomatis pada berkas hasil <strong>Unduh .sh</strong>.
-        </p>
+        <ul class="space-y-1 text-xs text-(--ink-700) list-disc pl-4 pt-2 border-t border-(--border)/60">
+          <li v-for="(req, idx) in dockerSpecs" :key="idx">
+            {{ req }}
+          </li>
+        </ul>
       </div>
 
-      <!-- Pratinjau & Unduh Dockerfile container -->
+      <!-- Pratinjau & Unduh Dockerfile Otomatis -->
       <div v-if="guideData.dockerfile_preview" class="rounded-md border border-(--border) bg-(--card) p-3.5 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <button
@@ -327,7 +249,7 @@ async function handleDownloadGuide() {
             @click="showDockerfile = !showDockerfile"
           >
             <Container class="h-3.5 w-3.5 text-(--ink-700)" aria-hidden="true" />
-            <span>{{ showDockerfile ? 'Sembunyikan Dockerfile' : 'Lihat Dockerfile (Container)' }}</span>
+            <span>{{ showDockerfile ? 'Sembunyikan Dockerfile' : 'Lihat Dockerfile Otomatis' }}</span>
           </button>
 
           <div class="flex items-center gap-1.5">
@@ -338,7 +260,7 @@ async function handleDownloadGuide() {
             >
               <Check v-if="copiedDockerfile" class="h-3.5 w-3.5 text-(--status-success-text)" aria-hidden="true" />
               <Copy v-else class="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{{ copiedDockerfile ? 'Tersalin' : 'Salin Dockerfile' }}</span>
+              <span>{{ copiedDockerfile ? 'Tersalin' : 'Salin' }}</span>
             </button>
 
             <UiButton
@@ -357,58 +279,6 @@ async function handleDownloadGuide() {
           v-if="showDockerfile"
           class="rounded-md border border-(--ink-900) bg-(--terminal-bg) text-(--terminal-text) p-3.5 max-h-56 overflow-auto font-mono text-[11px] leading-5"
         >{{ guideData.dockerfile_preview }}</pre>
-      </div>
-
-      <!-- Panduan langkah demi langkah -->
-      <div v-if="activeGuide" class="rounded-md border border-(--border) bg-[#fafbf5] p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h4 class="text-xs font-semibold text-(--ink-900)">
-            {{ activeGuide.title }}
-          </h4>
-          <UiButton
-            variant="subtle"
-            size="sm"
-            :loading="downloadingGuide"
-            @click="handleDownloadGuide"
-          >
-            <Download class="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Unduh panduan .md</span>
-          </UiButton>
-        </div>
-
-        <ul class="space-y-1 text-xs text-(--ink-700) list-disc pl-4">
-          <li v-for="(req, idx) in activeGuide.prerequisites" :key="idx">
-            {{ req }}
-          </li>
-        </ul>
-
-        <ol class="divide-y divide-(--border) border border-(--border) rounded-md bg-(--card)">
-          <li
-            v-for="(step, idx) in activeGuide.steps"
-            :key="idx"
-            class="p-3 space-y-1.5"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <p class="text-xs font-semibold text-(--ink-900)">
-                {{ idx + 1 }}. {{ step.title }}
-              </p>
-              <button
-                type="button"
-                aria-label="Salin perintah langkah"
-                class="h-6 px-2 inline-flex items-center gap-1 rounded-sm border border-(--border) bg-(--bg) text-[11px] font-medium text-(--ink-700) hover:text-(--ink-900) cursor-pointer"
-                @click="copyStepCommand(step.command, idx)"
-              >
-                <Check v-if="copiedStepIndex === idx" class="h-3 w-3 text-(--status-success-text)" aria-hidden="true" />
-                <Copy v-else class="h-3 w-3" aria-hidden="true" />
-                <span>{{ copiedStepIndex === idx ? 'Tersalin' : 'Salin' }}</span>
-              </button>
-            </div>
-            <pre class="rounded-sm bg-(--bg) border border-(--border) px-2.5 py-1.5 font-mono text-[11px] text-(--ink-900) overflow-x-auto">{{ step.command }}</pre>
-            <p class="text-xs text-(--ink-500) leading-relaxed">
-              {{ step.note }}
-            </p>
-          </li>
-        </ol>
       </div>
     </template>
   </section>

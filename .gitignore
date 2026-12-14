@@ -27,6 +27,8 @@ auth.json
 /.phpunit.cache
 .phpunit.result.cache
 /coverage
+/playwright-report
+/test-results
 
 # Logs
 *.log

@@ -50,6 +50,14 @@ class AuthController extends Controller
             return $this->fail('Email atau password salah', 401);
         }
 
+        if ($result['status'] === 'admin_only') {
+            return response()->json([
+                'success' => false,
+                'code' => 'ADMIN_LOGIN_REQUIRED',
+                'message' => 'Akun administrator hanya dapat masuk melalui halaman login admin (/admin/login).',
+            ], 403);
+        }
+
         if ($result['status'] === 'unverified') {
             return response()->json([
                 'success' => false,
@@ -63,6 +71,28 @@ class AuthController extends Controller
             'user' => new UserResource($result['user']),
             'token' => $result['token'],
         ], 'Login berhasil');
+    }
+
+    public function adminLogin(LoginRequest $request): JsonResponse
+    {
+        $result = $this->service->adminLogin($request->email, $request->password);
+
+        if ($result['status'] === 'invalid') {
+            return $this->fail('Email atau password salah', 401);
+        }
+
+        if ($result['status'] === 'forbidden') {
+            return response()->json([
+                'success' => false,
+                'code' => 'ADMIN_REQUIRED',
+                'message' => 'Akses ditolak. Akun ini tidak memiliki hak akses administrator.',
+            ], 403);
+        }
+
+        return $this->ok([
+            'user' => new UserResource($result['user']),
+            'token' => $result['token'],
+        ], 'Login admin berhasil');
     }
 
     public function verifyEmail(Request $request, int $id, string $hash): JsonResponse

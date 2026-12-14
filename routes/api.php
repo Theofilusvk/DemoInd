@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\StackController;
 use App\Http\Controllers\Api\StackFolderGuideController;
 use App\Http\Controllers\Api\StackRuleController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\AdminAnalyticsController;
+use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\ApplicationController;
 use App\Http\Controllers\Api\EnvironmentVariableController;
 use App\Http\Controllers\Api\VersionController;
@@ -23,6 +25,9 @@ Route::get('stacks/{stack}/folder-guides', [StackFolderGuideController::class, '
 
 // Endpoint admin terkunci autentikasi Sanctum + role admin
 Route::middleware(['auth:sanctum', 'admin'])->group(function () {
+    Route::get('admin/analytics', [AdminAnalyticsController::class, 'index']);
+    Route::apiResource('admin/users', AdminUserController::class)
+        ->only(['index', 'store', 'update', 'destroy']);
     Route::apiResource('stacks', StackController::class)->only(['store', 'update', 'destroy']);
     Route::apiResource('stacks.rules', StackRuleController::class)
         ->shallow()
@@ -42,6 +47,7 @@ Route::prefix('auth')->group(function () {
     Route::get('/providers', [AuthController::class, 'providers']);
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/admin/login', [AuthController::class, 'adminLogin']);
     Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])->name('api.verification.verify');
     Route::post('/email/resend', [AuthController::class, 'resendVerification'])->middleware('throttle:6,1');
     Route::get('/google/redirect', [AuthController::class, 'googleRedirect']);
@@ -67,13 +73,13 @@ Route::middleware('auth:sanctum')->group(function () {
     // Validasi struktur folder hasil ekstrak ZIP
     Route::get('versions/{version}/validations', [ValidationController::class, 'show']);
     Route::post('versions/{version}/validate', [ValidationController::class, 'run']);
-    // Generator skrip deploy, panduan, Dockerfile, database, & lifecycle deployment
+    // Generator Dockerfile, status runtime Docker & database, & lifecycle deployment
     Route::get('applications/{application}/deploy-guide', [DeploymentController::class, 'guide']);
     Route::get('applications/{application}/deploy-script/download', [DeploymentController::class, 'downloadScript']);
     Route::get('applications/{application}/deploy-guide/download', [DeploymentController::class, 'downloadGuide']);
     Route::get('applications/{application}/dockerfile/download', [DeploymentController::class, 'downloadDockerfile']);
     Route::get('applications/{application}/database-status', [DeploymentController::class, 'databaseStatus']);
-    Route::post('applications/{application}/provision-database', [DeploymentController::class, 'provisionDatabase']);
+    Route::get('applications/{application}/runtime-status', [DeploymentController::class, 'runtimeStatus']);
     Route::get('applications/{application}/deployments', [DeploymentController::class, 'index']);
     Route::post('applications/{application}/deployments', [DeploymentController::class, 'store']);
     Route::post('applications/{application}/deployments/stop', [DeploymentController::class, 'stop']);

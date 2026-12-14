@@ -130,4 +130,92 @@ class AuthEmailVerificationAndGoogleOAuthTest extends TestCase
         $this->assertSame('google-sub-12345', $user->google_id);
         $this->assertNotNull($user->email_verified_at);
     }
+
+    public function test_duplicate_email_registration_and_admin_creation_are_blocked_case_insensitively(): void
+    {
+        Mail::fake();
+
+        $this->postJson('/api/auth/register', [
+            'name' => 'Rina Pertama',
+            'email' => 'rina@example.com',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+        ])->assertStatus(201);
+
+        $this->postJson('/api/auth/register', [
+            'name' => 'Rina Duplikat',
+            'email' => '  RINA@Example.COM  ',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['email']);
+
+        $this->assertDatabaseCount('users', 1);
+
+        $admin = User::create([
+            'name' => 'Admin Test',
+            'email' => 'admin@example.com',
+            'password' => 'admin123',
+            'role' => 'admin',
+            'email_verified_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->postJson('/api/admin/users', [
+                'name' => 'Duplikat Via Admin',
+                'email' => 'Rina@Example.com',
+                'password' => 'secret123',
+                'role' => 'user',
+            ])->assertStatus(422)
+            ->assertJsonValidationErrors(['email']);
+
+        $this->assertDatabaseCount('users', 2);
+    }
+
+    public function test_google_oauth_links_existing_account_without_creating_duplicate_user(): void
+    {
+        $existing = User::create([
+            'name' => 'Akun Awal',
+            'email' => 'sama@example.com',
+            'password' => 'secret123',
+            'role' => 'user',
+            'email_verified_at' => now(),
+        ]);
+
+        config([
+            'services.google.client_id' => 'test-client-id',
+            'services.google.client_secret' => 'test-client-secret',
+            'services.google.redirect' => 'http://localhost:8000/api/auth/google/callback',
+        ]);
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'google-access-token',
+                'token_type' => 'Bearer',
+            ], 200),
+            'https://www.googleapis.com/oauth2/v3/userinfo' => Http::response([
+                'sub' => 'google-sub-same-email',
+                'email' => 'SAMA@Example.com',
+                'name' => 'Nama Dari Google',
+                'picture' => 'https://example.com/avatar.png',
+                'email_verified' => true,
+            ], 200),
+        ]);
+
+        $redirectRes = $this->get('/api/auth/google/redirect');
+        parse_str((string) parse_url((string) $redirectRes->headers->get('Location'), PHP_URL_QUERY), $authQuery);
+        $state = $authQuery['state'] ?? '';
+
+        $callbackRes = $this->get("/api/auth/google/callback?code=google-code&state={$state}");
+        parse_str((string) parse_url((string) $callbackRes->headers->get('Location'), PHP_URL_QUERY), $cbQuery);
+        $exchangeCode = $cbQuery['code'] ?? '';
+
+        $exchangeRes = $this->postJson('/api/auth/google/exchange', ['code' => $exchangeCode]);
+        $exchangeRes->assertStatus(200)
+            ->assertJsonPath('data.user.id', $existing->id)
+            ->assertJsonPath('data.user.email', 'sama@example.com');
+
+        $this->assertDatabaseCount('users', 1);
+        $this->assertSame('google-sub-same-email', $existing->fresh()->google_id);
+    }
 }

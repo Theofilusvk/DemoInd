@@ -17,6 +17,8 @@ class DeploymentResource extends JsonResource
             'url' => $this->url,
             'status' => $this->status,
             'has_script' => (bool) $this->script_path,
+            'date' => ($this->started_at ?? $this->created_at)?->format('Y-m-d'),
+            'logs' => $this->when($this->resource->offsetExists('log_lines'), fn () => $this->log_lines),
             'started_at' => $this->started_at,
             'finished_at' => $this->finished_at,
             'created_at' => $this->created_at,

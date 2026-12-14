@@ -41,4 +41,12 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI', rtrim((string) env('APP_URL', 'http://localhost:8000'), '/') . '/api/auth/google/callback'),
     ],
 
+    'docker' => [
+        'enabled' => filter_var(env('DOCKER_RUNTIME_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'binary' => env('DOCKER_BINARY', 'docker'),
+        'base_port' => (int) env('DOCKER_APP_BASE_PORT', 9000),
+        'public_host' => env('DOCKER_PUBLIC_HOST', 'localhost'),
+        'build_timeout' => (int) env('DOCKER_BUILD_TIMEOUT', 300),
+    ],
+
 ];

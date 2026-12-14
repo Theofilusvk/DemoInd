@@ -48,6 +48,7 @@ function handleTabChange(nextTab) {
 }
 
 async function handleLogout() {
+  const wasAdmin = authStore.isAdmin;
   await authStore.logout();
   deploymentsStore.resetState();
   wizardStore.reset();
@@ -56,7 +57,7 @@ async function handleLogout() {
     description: 'Sesi Anda telah diakhiri. Silakan masuk kembali untuk mengelola aplikasi.',
     variant: 'info',
   });
-  router.push('/login');
+  router.push(wasAdmin ? '/admin/login' : '/login');
 }
 </script>
 <template>
@@ -93,11 +94,11 @@ async function handleLogout() {
           </RouterLink>
           <RouterLink
             v-if="authStore.isAdmin"
-            to="/admin/stacks"
+            to="/admin"
             class="inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--bg) px-2.5 py-1 text-xs font-medium text-(--ink-900) hover:border-(--ink-500) whitespace-nowrap shrink-0 transition-colors"
           >
             <SlidersHorizontal class="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Admin Stack</span>
+            <span>Admin Panel</span>
           </RouterLink>
           <span class="text-sm font-medium text-(--ink-900) truncate max-w-32.5 sm:max-w-none">
             {{ authStore.user?.name || 'Pengguna Demo' }}

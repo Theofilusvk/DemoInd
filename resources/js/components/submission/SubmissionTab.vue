@@ -34,7 +34,6 @@ const referenceError = ref('');
 const uploadingVersion = ref(false);
 const uploadProgress = ref(0);
 const uploadError = ref('');
-const provisioningDb = ref(false);
 const savingDraft = ref(false);
 const noticeOpen = ref(false);
 const noticeUnread = ref(true);
@@ -338,53 +337,6 @@ function handleResetDraft() {
   });
 }
 
-async function handleProvisionDatabase() {
-  if (provisioningDb.value) return;
-  provisioningDb.value = true;
-  try {
-    const draft = await ensureDraftApplication();
-    if (!draft.ok || !draft.application) {
-      toastStore.push({
-        title: 'Gagal menyiapkan aplikasi untuk generate DB',
-        description: draft.message || 'Periksa kuota atau data aplikasi Anda.',
-        variant: 'error',
-      });
-      return;
-    }
-
-    const engine = wizardStore.dbEngine || 'mysql';
-    const res = await applicationApi.provisionDatabase(
-      draft.application.id,
-      engine,
-    );
-    wizardStore.setDbEngine(engine);
-    wizardStore.useDatabase = true;
-    wizardStore.setProvisionedDb(res);
-    wizardStore.setEnvValue('DB_CONNECTION', engine);
-    wizardStore.setEnvValue('DB_HOST', res.host);
-    wizardStore.setEnvValue('DB_PORT', res.port);
-    wizardStore.setEnvValue('DB_DATABASE', res.database);
-    wizardStore.setEnvValue('DB_USERNAME', res.username);
-    wizardStore.setEnvValue('DB_PASSWORD', res.password);
-
-    await deploymentsStore.fetchDeployments(true);
-    toastStore.push({
-      title: `Database ${res.database} siap digunakan`,
-      description: `User ${res.username} (${engine === 'pgsql' ? 'PostgreSQL' : 'MySQL'}) dibuat khusus & hanya dapat mengakses DB milik Anda.`,
-      variant: 'success',
-    });
-  } catch (err) {
-    const engineLabel = wizardStore.dbEngine === 'pgsql' ? 'PostgreSQL' : 'MySQL';
-    toastStore.push({
-      title: `Gagal membuat database ${engineLabel}`,
-      description: extractApiError(err, `Pastikan server ${engineLabel} lokal aktif.`),
-      variant: 'error',
-    });
-  } finally {
-    provisioningDb.value = false;
-  }
-}
-
 async function handleDeploy() {
   if (wizardStore.deploying) return;
 
@@ -405,43 +357,18 @@ async function handleDeploy() {
 
     const app = draft.application;
 
-    // Stage 1: Auto-provision DB terisolasi jika aktif & belum terisi
-    wizardStore.deployStageIndex = 1;
-    if (
-      wizardStore.useDatabase
-      && !String(wizardStore.envValues.DB_USERNAME ?? '').trim()
-      && !String(wizardStore.envValues.DB_PASSWORD ?? '').trim()
-    ) {
-      try {
-        const engine = wizardStore.dbEngine || 'mysql';
-        const res = await applicationApi.provisionDatabase(app.id, engine);
-        wizardStore.setProvisionedDb(res);
-        wizardStore.setEnvValue('DB_CONNECTION', engine);
-        wizardStore.setEnvValue('DB_HOST', res.host);
-        wizardStore.setEnvValue('DB_PORT', res.port);
-        wizardStore.setEnvValue('DB_DATABASE', res.database);
-        wizardStore.setEnvValue('DB_USERNAME', res.username);
-        wizardStore.setEnvValue('DB_PASSWORD', res.password);
-      } catch (dbErr) {
-        toastStore.push({
-          title: 'Gagal menyiapkan user & database otomatis',
-          description: extractApiError(dbErr, 'Pastikan server database lokal aktif.'),
-          variant: 'error',
-        });
-        return;
-      }
-    }
-
-    // Stage 2: Enkripsi dan simpan seluruh environment variables
+    // Stage 1-2: Enkripsi dan simpan environment variables non-database
     wizardStore.deployStageIndex = 2;
     const { savedEnvCount, failedEnvCount } = await saveEnvVarsForApplication(app);
 
-    // Stage 3: Generate Dockerfile + skrip deploy + aktivasi rilis
+    // Stage 3: Backend auto-provision DB (jika aktif), generate Dockerfile, build & run container Docker di server
     wizardStore.deployStageIndex = 3;
     let finalApp = app;
     const deployedRes = await deploymentsStore.deployApplication(app.id, {
-      target: wizardStore.deployTarget,
+      target: 'docker',
       app_version_id: wizardStore.uploadedVersionId,
+      use_database: wizardStore.useDatabase,
+      db_engine: wizardStore.dbEngine,
     });
     if (deployedRes.ok && deployedRes.deployment) {
       finalApp = deployedRes.deployment;
@@ -458,24 +385,29 @@ async function handleDeploy() {
 
     const stackName = chosenStack.value?.name || wizardStore.selectedStackSlug;
 
-    wizardStore.reset();
-    if (chosenStack.value) {
-      wizardStore.syncEnvPresetForStack(chosenStack.value.slug);
+    if (deployedRes.ok) {
+      wizardStore.reset();
+      if (chosenStack.value) {
+        wizardStore.syncEnvPresetForStack(chosenStack.value.slug);
+      }
     }
 
     toastStore.push({
       title: deployedRes.ok
-        ? `${finalApp.name} siap di-deploy`
-        : `${finalApp.name} disimpan (deploy tertunda)`,
+        ? `${finalApp.name} aktif di Docker Server`
+        : `${finalApp.name} gagal dijalankan di Docker Server`,
       description:
         failedEnvCount > 0
           ? `${savedEnvCount} env var tersimpan, ${failedEnvCount} gagal.`
           : deployedRes.ok
-            ? `Stack ${stackName} · ${savedEnvCount} env var tersimpan. Dockerfile & skrip deploy siap di halaman Detail.`
-            : deployedRes.message || 'Aplikasi tersimpan sebagai draft.',
-      variant: !deployedRes.ok || failedEnvCount > 0 ? 'warning' : 'success',
+            ? `Stack ${stackName} · ${savedEnvCount} env var tersimpan. Container siap diakses dari halaman Detail.`
+            : deployedRes.message || 'Periksa log deployment atau pastikan Docker Engine di server aktif.',
+      variant: !deployedRes.ok || failedEnvCount > 0 ? 'error' : 'success',
     });
-    emit('deployed', finalApp);
+
+    if (deployedRes.ok) {
+      emit('deployed', finalApp);
+    }
   } catch (err) {
     toastStore.push({
       title: 'Terjadi gangguan saat menyimpan',
@@ -490,17 +422,13 @@ async function handleDeploy() {
 
 async function saveEnvVarsForApplication(app) {
   const presetEntries = wizardStore.envKeys
-    .filter((item) => wizardStore.useDatabase || item.category !== 'database')
+    .filter((item) => item.category !== 'database')
     .map((item) => ({
       key: item.key.toUpperCase(),
       value: String(wizardStore.envValues[item.key] ?? '').trim(),
       is_secret: Boolean(item.isSecret),
     }))
     .filter((entry) => entry.value !== '');
-
-  const dbConnectionEntries = wizardStore.useDatabase
-    ? [{ key: 'DB_CONNECTION', value: wizardStore.dbEngine, is_secret: false }]
-    : [];
 
   const customEntries = wizardStore.customEnvVars
     .map((row) => ({
@@ -511,7 +439,7 @@ async function saveEnvVarsForApplication(app) {
     .filter((entry) => /^[A-Z][A-Z0-9_]*$/.test(entry.key));
 
   const mergedMap = new Map();
-  for (const entry of [...presetEntries, ...dbConnectionEntries, ...customEntries]) {
+  for (const entry of [...presetEntries, ...customEntries]) {
     mergedMap.set(entry.key, entry);
   }
   const allEntries = Array.from(mergedMap.values());
@@ -775,24 +703,19 @@ defineExpose({
       :uploaded-version-tag="wizardStore.uploadedVersionTag"
       :use-database="wizardStore.useDatabase"
       :db-engine="wizardStore.dbEngine"
-      :provisioned-db="wizardStore.provisionedDb"
       :detected-env-source="wizardStore.detectedEnvSource"
-      :deploy-target="wizardStore.deployTarget"
       :env-keys="wizardStore.envKeys"
       :env-values="wizardStore.envValues"
       :custom-env-vars="wizardStore.customEnvVars"
       :deploying="wizardStore.deploying"
-      :provisioning-db="provisioningDb"
       :saving-draft="savingDraft"
       :deploy-stage-index="wizardStore.deployStageIndex"
       @update:use-database="(val) => (wizardStore.useDatabase = val)"
       @update:db-engine="(val) => wizardStore.setDbEngine(val)"
-      @update:deploy-target="(val) => (wizardStore.deployTarget = val)"
       @update-env="({ key, value }) => wizardStore.setEnvValue(key, value)"
       @add-custom-env="wizardStore.addCustomEnvVar()"
       @update-custom-env="(id, patch) => wizardStore.updateCustomEnvVar(id, patch)"
       @remove-custom-env="(id) => wizardStore.removeCustomEnvVar(id)"
-      @provision-db="handleProvisionDatabase"
       @save-draft="handleSaveDraftClick"
       @prev="wizardStore.setStep(4)"
       @deploy="handleDeploy"

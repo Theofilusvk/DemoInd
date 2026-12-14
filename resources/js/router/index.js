@@ -7,7 +7,9 @@ import VerifyEmailPage from '@/pages/VerifyEmailPage.vue';
 import GoogleCallbackPage from '@/pages/GoogleCallbackPage.vue';
 import DashboardPage from '@/pages/DashboardPage.vue';
 import ApplicationDetailPage from '@/pages/ApplicationDetailPage.vue';
-import AdminStacksPage from '@/pages/AdminStacksPage.vue';
+import AdminLoginPage from '@/pages/AdminLoginPage.vue';
+import AdminDashboardPage from '@/pages/AdminDashboardPage.vue';
+import AdminUsersPage from '@/pages/AdminUsersPage.vue';
 import { useAuthStore } from '@/stores/auth';
 
 export const routes = [
@@ -88,15 +90,40 @@ export const routes = [
     },
   },
   {
-    path: '/admin/stacks',
-    name: 'admin-stacks',
-    component: AdminStacksPage,
+    path: '/admin/login',
+    name: 'admin-login',
+    component: AdminLoginPage,
     meta: {
-      title: 'Kelola Stack — DemoInd',
+      title: 'Masuk Admin — DemoInd',
+      layout: 'auth',
+      guestOnly: true,
+    },
+  },
+  {
+    path: '/admin',
+    name: 'admin-dashboard',
+    component: AdminDashboardPage,
+    meta: {
+      title: 'Dashboard Admin — DemoInd',
       layout: 'dashboard',
       requiresAuth: true,
       requiresAdmin: true,
     },
+  },
+  {
+    path: '/admin/users',
+    name: 'admin-users',
+    component: AdminUsersPage,
+    meta: {
+      title: 'Kelola Akun — DemoInd',
+      layout: 'dashboard',
+      requiresAuth: true,
+      requiresAdmin: true,
+    },
+  },
+  {
+    path: '/admin/stacks',
+    redirect: '/admin',
   },
   {
     path: '/:pathMatch(.*)*',
@@ -123,7 +150,7 @@ router.beforeEach((to) => {
 
   if (to.meta?.requiresAuth && !authStore.isAuthenticated) {
     return {
-      name: 'login',
+      name: to.meta?.requiresAdmin ? 'admin-login' : 'login',
       query: { redirect: to.fullPath },
     };
   }
@@ -133,7 +160,7 @@ router.beforeEach((to) => {
   }
 
   if (to.meta?.guestOnly && authStore.isAuthenticated) {
-    return { name: 'dashboard' };
+    return { name: authStore.isAdmin ? 'admin-dashboard' : 'dashboard' };
   }
 
   return true;

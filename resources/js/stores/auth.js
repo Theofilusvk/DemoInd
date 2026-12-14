@@ -53,6 +53,16 @@ export const useAuthStore = defineStore('auth', () => {
     return result;
   }
 
+  async function adminLogin(credentials) {
+    const result = await authApi.adminLogin(credentials);
+    if (result.ok) {
+      setToken(result.token);
+      setUser(result.user);
+      setPendingVerificationEmail('');
+    }
+    return result;
+  }
+
   async function register(payload) {
     const result = await authApi.register(payload);
     if (result.ok && result.requires_verification) {
@@ -114,6 +124,7 @@ export const useAuthStore = defineStore('auth', () => {
     setToken,
     setPendingVerificationEmail,
     login,
+    adminLogin,
     register,
     resendVerificationEmail,
     verifyEmailLink,

@@ -10,6 +10,7 @@ use App\Models\AppVersion;
 use App\Services\DatabaseProvisionerService;
 use App\Services\DeploymentService;
 use App\Services\DeployScriptGenerator;
+use App\Services\DockerRuntimeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -22,6 +23,7 @@ class DeploymentController extends Controller
         private DeploymentService $deployments,
         private DeployScriptGenerator $generator,
         private DatabaseProvisionerService $dbProvisioner,
+        private DockerRuntimeService $dockerRuntime,
     ) {}
 
     public function index(Request $request, Application $application): JsonResponse
@@ -31,10 +33,13 @@ class DeploymentController extends Controller
         }
 
         $list = $this->deployments->listByApplication($application);
+        $list->each(function ($dep) {
+            $dep->setAttribute('log_lines', $this->deployments->readLogs($dep));
+        });
 
         return $this->ok([
             'items' => DeploymentResource::collection($list),
-            'latest_logs' => $this->deployments->readLogs($list->first()),
+            'latest_logs' => $list->first()?->getAttribute('log_lines') ?? [],
         ], 'Daftar riwayat deployment');
     }
 
@@ -45,17 +50,44 @@ class DeploymentController extends Controller
         }
 
         $data = $request->validated();
-        $target = $this->normalizeTarget($data['target'] ?? 'docker');
         $version = ! empty($data['app_version_id'])
             ? AppVersion::find($data['app_version_id'])
             : null;
+        $useDatabase = array_key_exists('use_database', $data) ? (bool) $data['use_database'] : null;
+        $dbEngine = $data['db_engine'] ?? null;
 
-        $deployment = $this->deployments->deploy($application, $version, $target);
+        try {
+            $deployment = $this->deployments->deploy(
+                $application,
+                $version,
+                'docker',
+                null,
+                $useDatabase,
+                $dbEngine,
+            );
+        } catch (RuntimeException $e) {
+            return $this->fail($e->getMessage(), 422);
+        } catch (PDOException $e) {
+            return $this->fail('Gagal terhubung ke server database saat provisioning otomatis: ' . $e->getMessage(), 503);
+        }
+
+        $logs = $this->deployments->readLogs($deployment);
+
+        if ($deployment->status !== 'success') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Build atau start container Docker gagal. Periksa log deployment untuk detail.',
+                'data' => [
+                    'deployment' => new DeploymentResource($deployment),
+                    'logs' => $logs,
+                ],
+            ], 422);
+        }
 
         return $this->ok([
             'deployment' => new DeploymentResource($deployment),
-            'logs' => $this->deployments->readLogs($deployment),
-        ], 'Deployment berhasil dijalankan', 201);
+            'logs' => $logs,
+        ], 'Deployment berhasil dijalankan di Docker Engine Server', 201);
     }
 
     public function stop(Request $request, Application $application): JsonResponse
@@ -69,7 +101,7 @@ class DeploymentController extends Controller
         return $this->ok([
             'deployment' => new DeploymentResource($deployment),
             'logs' => $this->deployments->readLogs($deployment),
-        ], 'Aplikasi berhasil dihentikan');
+        ], 'Container aplikasi berhasil dihentikan');
     }
 
     public function guide(Request $request, Application $application): JsonResponse
@@ -78,13 +110,11 @@ class DeploymentController extends Controller
             return $this->fail('Akses ditolak', 403);
         }
 
-        $target = $this->normalizeTarget($request->query('target'));
         $versionId = $request->query('version_id') ? (int) $request->query('version_id') : null;
         $version = $this->deployments->resolveVersionForDeploy($application, $versionId);
 
         $application->loadMissing('stack');
-        $guideData = $this->generator->generateGuide($application, $version, $target);
-        $scriptPreview = $this->generator->generateScript($application, $version, $target, true);
+        $guideData = $this->generator->generateGuide($application, $version, 'docker');
         $dockerfilePreview = $this->generator->generateDockerfile($application, $version);
 
         return $this->ok([
@@ -93,15 +123,14 @@ class DeploymentController extends Controller
             'stack_slug' => $application->stack?->slug ?: 'default',
             'stack_name' => $application->stack?->name ?: 'Custom',
             'has_database' => $this->generator->hasDatabaseConfig($application),
-            'target' => $target,
-            'script_filename' => $this->generator->scriptFilename($application, $version),
-            'script_preview' => $scriptPreview,
+            'target' => 'docker',
+            'app_url' => $this->dockerRuntime->resolveAppUrl($application),
+            'container_name' => $this->dockerRuntime->resolveContainerName($application),
             'dockerfile_preview' => $dockerfilePreview,
             'guides' => [
                 'docker' => $guideData['docker'],
-                'vps' => $guideData['vps'],
             ],
-        ], 'Panduan dan skrip deploy aplikasi');
+        ], 'Informasi runtime Docker Engine aplikasi');
     }
 
     public function downloadScript(Request $request, Application $application): Response|JsonResponse
@@ -110,11 +139,10 @@ class DeploymentController extends Controller
             return $this->fail('Akses ditolak', 403);
         }
 
-        $target = $this->normalizeTarget($request->query('target'));
         $versionId = $request->query('version_id') ? (int) $request->query('version_id') : null;
         $version = $this->deployments->resolveVersionForDeploy($application, $versionId);
 
-        $content = $this->generator->generateScript($application, $version, $target, false);
+        $content = $this->generator->generateScript($application, $version, 'docker', false);
         $filename = $this->generator->scriptFilename($application, $version);
 
         return response($content, 200, [
@@ -129,12 +157,11 @@ class DeploymentController extends Controller
             return $this->fail('Akses ditolak', 403);
         }
 
-        $target = $this->normalizeTarget($request->query('target'));
         $versionId = $request->query('version_id') ? (int) $request->query('version_id') : null;
         $version = $this->deployments->resolveVersionForDeploy($application, $versionId);
 
-        $guideData = $this->generator->generateGuide($application, $version, $target);
-        $filename = "deploy-guide-{$application->slug}-{$target}.md";
+        $guideData = $this->generator->generateGuide($application, $version, 'docker');
+        $filename = "deploy-guide-{$application->slug}-docker.md";
 
         return response($guideData['markdown'], 200, [
             'Content-Type' => 'text/markdown; charset=UTF-8',
@@ -158,34 +185,6 @@ class DeploymentController extends Controller
         ]);
     }
 
-    public function provisionDatabase(Request $request, Application $application): JsonResponse
-    {
-        if ($application->user_id !== $request->user()->id) {
-            return $this->fail('Akses ditolak', 403);
-        }
-
-        $validated = $request->validate([
-            'engine' => ['sometimes', 'in:mysql,pgsql'],
-        ]);
-        $engine = $validated['engine'] ?? 'mysql';
-
-        try {
-            $result = $this->dbProvisioner->provision($application, $engine);
-        } catch (RuntimeException $e) {
-            return $this->fail($e->getMessage(), 422);
-        } catch (PDOException $e) {
-            return $this->fail('Gagal terhubung ke server database: ' . $e->getMessage(), 503);
-        }
-
-        $engineLabel = $engine === 'pgsql' ? 'PostgreSQL' : 'MySQL';
-
-        return $this->ok(
-            $result,
-            "User database {$result['username']} dan database {$result['database']} ({$engineLabel}) berhasil dibuat secara terisolasi.",
-            201,
-        );
-    }
-
     public function databaseStatus(Request $request, Application $application): JsonResponse
     {
         if ($application->user_id !== $request->user()->id) {
@@ -195,8 +194,17 @@ class DeploymentController extends Controller
         return $this->ok($this->dbProvisioner->status($application), 'Status penyediaan database aplikasi');
     }
 
-    private function normalizeTarget(?string $target): string
+    public function runtimeStatus(Request $request, Application $application): JsonResponse
     {
-        return $target === 'vps' ? 'vps' : 'docker';
+        if ($application->user_id !== $request->user()->id) {
+            return $this->fail('Akses ditolak', 403);
+        }
+
+        $latest = $application->deployments()->first();
+
+        return $this->ok(
+            $this->dockerRuntime->inspectContainer($application, $latest?->container_name),
+            'Status runtime Docker container aplikasi',
+        );
     }
 }

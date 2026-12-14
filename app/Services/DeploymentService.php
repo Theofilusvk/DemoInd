@@ -14,6 +14,8 @@ class DeploymentService
     public function __construct(
         private DeployScriptGenerator $generator,
         private VersionService $versions,
+        private DatabaseProvisionerService $dbProvisioner,
+        private DockerRuntimeService $dockerRuntime,
     ) {}
 
     public function listByApplication(Application $app): Collection
@@ -40,6 +42,8 @@ class DeploymentService
         ?AppVersion $version = null,
         string $target = 'docker',
         ?string $actionNote = null,
+        ?bool $useDatabase = null,
+        ?string $dbEngine = null,
     ): Deployment {
         if (! $version) {
             $version = $this->resolveVersionForDeploy($app);
@@ -51,6 +55,7 @@ class DeploymentService
             ]);
         }
 
+        $target = 'docker';
         $app->loadMissing('stack');
         $startedAt = now();
         $ts = $startedAt->format('Ymd_His');
@@ -59,46 +64,66 @@ class DeploymentService
         $dockerfilePath = "{$baseDir}/Dockerfile";
         $logPath = "{$baseDir}/deploy-{$app->slug}-{$ts}.log";
 
-        $script = $this->generator->generateScript($app, $version, $target, false);
+        $logLines = [
+            '[' . $startedAt->format('Y-m-d H:i:s') . "] Mulai deploy {$app->name} ({$version->original_name})",
+        ];
+        if ($actionNote) {
+            $logLines[] = '[' . $startedAt->format('Y-m-d H:i:s') . "] Catatan: {$actionNote}";
+        }
+
+        // Auto-provision 1 user & 1 DB terisolasi di backend (idempoten, anti-spam)
+        $latestDb = $app->databases()->latest('id')->first();
+        $shouldProvisionDb = $useDatabase === true || ($useDatabase === null && $latestDb !== null);
+
+        if ($shouldProvisionDb) {
+            $engine = in_array($dbEngine, ['mysql', 'pgsql'], true)
+                ? $dbEngine
+                : ($latestDb?->engine ?: 'mysql');
+
+            $provisioned = $this->dbProvisioner->provision($app, $engine);
+            $logLines[] = '[' . now()->format('Y-m-d H:i:s') . "] DB {$engine} siap: {$provisioned['database']} (user: {$provisioned['username']})";
+        }
+
+        $script = $this->generator->generateScript($app, $version, 'docker', false);
         $dockerfile = $this->generator->generateDockerfile($app, $version);
+        $envFileContent = $this->generator->buildEnvFileContent($app, true, false);
         Storage::disk('local')->put($scriptPath, $script);
         Storage::disk('local')->put($dockerfilePath, $dockerfile);
 
-        $appUrl = $this->generator->resolveAppUrl($app);
         $envCount = $app->environmentVariables()->count();
-        $dbMode = $this->generator->hasDatabaseConfig($app) ? 'pakai database' : 'tanpa database';
-        $targetLabel = $target === 'vps'
-            ? 'VPS (Docker Engine + Nginx Reverse Proxy)'
-            : 'Docker Engine (Lokal)';
+        $dbMode = $this->generator->hasDatabaseConfig($app) ? 'aktif' : 'nonaktif';
+        $logLines[] = '[' . now()->format('Y-m-d H:i:s') . '] Stack: ' . ($app->stack?->name ?: '-') . " | DB: {$dbMode}";
+        $logLines[] = '[' . now()->format('Y-m-d H:i:s') . "] Env ({$envCount}) & Dockerfile siap";
 
-        $logLines = [
-            '[' . $startedAt->format('H:i:s') . "] Memulai deployment {$app->name} ({$version->original_name}) ke {$targetLabel}",
-        ];
-        if ($actionNote) {
-            $logLines[] = '[' . $startedAt->format('H:i:s') . "] Catatan: {$actionNote}";
+        $runtimeResult = $this->dockerRuntime->deployContainer($app, $version, $dockerfile, $envFileContent);
+        foreach ($runtimeResult['logs'] as $rtLine) {
+            $logLines[] = '[' . now()->format('Y-m-d H:i:s') . "] {$rtLine}";
         }
-        $logLines[] = '[' . $startedAt->format('H:i:s') . '] Stack: ' . ($app->stack?->name ?: '-') . " · Mode: {$dbMode}";
-        $logLines[] = '[' . $startedAt->format('H:i:s') . "] Mengemas {$envCount} environment variable, Dockerfile otomatis, & skrip {$scriptPath}";
-        $logLines[] = '[' . $startedAt->format('H:i:s') . "] Mengaktifkan arsip {$version->original_name} sebagai rilis aktif";
-        $logLines[] = '[' . $startedAt->format('H:i:s') . "] Deployment siap dijalankan (200 OK) di {$appUrl}";
+
+        $status = $runtimeResult['status'] === 'success' ? 'success' : 'failed';
+        if ($status === 'success') {
+            $logLines[] = '[' . now()->format('Y-m-d H:i:s') . "] Deploy berhasil (200 OK): {$runtimeResult['url']}";
+            $this->versions->setCurrent($version);
+        } else {
+            $logLines[] = '[' . now()->format('Y-m-d H:i:s') . '] Gagal: ' . ($runtimeResult['error'] ?? 'Container gagal jalan.');
+        }
 
         Storage::disk('local')->put($logPath, implode("\n", $logLines) . "\n");
 
-        $this->versions->setCurrent($version);
         $finishedAt = now();
 
         $deployment = $version->deployments()->create([
             'target' => $target,
-            'container_name' => $app->slug,
-            'url' => $appUrl,
+            'container_name' => $runtimeResult['container_name'],
+            'url' => $runtimeResult['url'],
             'script_path' => $scriptPath,
             'log_path' => $logPath,
-            'status' => 'success',
+            'status' => $status,
             'started_at' => $startedAt,
             'finished_at' => $finishedAt,
         ]);
 
-        $app->update(['status' => 'success']);
+        $app->update(['status' => $status]);
 
         return $deployment->load('appVersion');
     }
@@ -112,8 +137,10 @@ class DeploymentService
             ]);
         }
 
+        $this->dockerRuntime->stopContainer($app, $deployment->container_name);
+
         if ($deployment->log_path && Storage::disk('local')->exists($deployment->log_path)) {
-            $line = '[' . now()->format('H:i:s') . '] Layanan dihentikan sementara oleh pengguna.';
+            $line = '[' . now()->format('Y-m-d H:i:s') . '] Container dihentikan.';
             Storage::disk('local')->append($deployment->log_path, $line);
         }
 

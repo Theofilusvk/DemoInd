@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\DockerRuntimeService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -21,6 +22,7 @@ class ApplicationResource extends JsonResource
             'slug' => $this->slug,
             'description' => $this->description,
             'subdomain' => $this->subdomain,
+            'url' => app(DockerRuntimeService::class)->resolveAppUrl($this->resource),
             'status' => $this->status,
             'created_at' => $this->created_at,
         ];

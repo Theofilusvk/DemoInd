@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Application;
+use App\Models\AppVersion;
 use App\Models\Stack;
 use App\Models\User;
 use App\Services\DatabaseProvisionerService;
+use App\Services\DeploymentService;
 use Database\Seeders\StackSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PDO;
@@ -170,7 +172,7 @@ class DatabaseProvisionerIsolationTest extends TestCase
         $this->assertStringContainsString("GRANT ALL ON SCHEMA public TO \"{$expectedUser}\"", $allSql);
     }
 
-    public function test_other_user_cannot_provision_or_inspect_another_users_application_database(): void
+    public function test_other_user_cannot_inspect_another_users_database_and_public_provision_endpoint_is_removed(): void
     {
         $this->seed(StackSeeder::class);
         $stack = Stack::where('slug', 'laravel')->firstOrFail();
@@ -186,12 +188,51 @@ class DatabaseProvisionerIsolationTest extends TestCase
             'status' => 'draft',
         ]);
 
-        $this->actingAs($intruder)
+        // Endpoint manual provision-database dihapus agar user tidak bisa spam buat user/DB
+        $this->actingAs($owner)
             ->postJson("/api/applications/{$app->id}/provision-database", ['engine' => 'mysql'])
-            ->assertStatus(403);
+            ->assertStatus(404);
 
         $this->actingAs($intruder)
             ->getJson("/api/applications/{$app->id}/database-status")
             ->assertStatus(403);
+    }
+
+    public function test_backend_deploy_auto_provisions_database_idempotently(): void
+    {
+        $this->seed(StackSeeder::class);
+        $stack = Stack::where('slug', 'laravel')->firstOrFail();
+
+        $owner = User::factory()->create(['name' => 'Citra Dewi', 'email' => 'citra@test.id', 'email_verified_at' => now()]);
+        $app = Application::create([
+            'user_id' => $owner->id,
+            'stack_id' => $stack->id,
+            'name' => 'Auto DB App',
+            'slug' => 'auto-db-app',
+            'status' => 'draft',
+        ]);
+
+        $version = AppVersion::create([
+            'application_id' => $app->id,
+            'version' => 'v1.0.0',
+            'original_name' => 'auto-db.zip',
+            'stored_path' => 'uploads/auto-db.zip',
+            'extracted_path' => '',
+            'size_kb' => 50,
+            'status' => 'validated',
+        ]);
+
+        $queries = [];
+        $spy = $this->makeSpyService($queries);
+        $this->app->instance(DatabaseProvisionerService::class, $spy);
+
+        $deployService = app(DeploymentService::class);
+        $dep1 = $deployService->deploy($app, $version, 'docker', null, true, 'mysql');
+        $dep2 = $deployService->deploy($app, $version, 'docker', null, true, 'mysql');
+
+        $this->assertSame('success', $dep1->status);
+        $this->assertSame('success', $dep2->status);
+        $this->assertSame(1, $app->databases()->count());
+        $this->assertSame("u{$owner->id}_a{$app->id}_auto_db_app", $app->databases()->first()->db_name);
     }
 }

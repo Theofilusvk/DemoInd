@@ -12,7 +12,10 @@ class ApplicationService
 {
     public const MAX_APPS_PER_USER = 3;
 
-    public function __construct(private DatabaseProvisionerService $dbProvisioner) {}
+    public function __construct(
+        private DatabaseProvisionerService $dbProvisioner,
+        private DockerRuntimeService $dockerRuntime,
+    ) {}
 
     private function relations(): array
     {
@@ -51,6 +54,7 @@ class ApplicationService
 
     public function delete(Application $app): void
     {
+        $this->dockerRuntime->stopContainer($app);
         $this->dbProvisioner->revokeForApplication($app);
         $app->delete();
     }
